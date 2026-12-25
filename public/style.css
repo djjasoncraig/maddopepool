@@ -53,6 +53,8 @@ a{color:inherit}
 }
 .nav-item:hover{background:var(--panel2)}
 .nav-item.active{background:var(--sel);color:var(--sel-text);font-weight:600}
+.nav-sub{margin:1px 0 3px 12px;border-left:1px solid var(--line);padding-left:5px}
+.nav-sub .nav-item{font-size:12.5px;padding-top:4px;padding-bottom:4px}
 .nav-head{
   margin:14px 9px 4px;font-size:10.5px;font-weight:700;letter-spacing:.14em;
   color:var(--faint);text-transform:uppercase;
@@ -86,7 +88,9 @@ a{color:inherit}
 #topbar h1{font-size:16px;font-weight:800;letter-spacing:.04em;flex:1;line-height:1.15}
 #menu-btn{display:none;font-size:20px;padding:4px 8px}
 #theme-toggle{font-size:15px;padding:4px 9px;border:1px solid var(--line);border-radius:4px;background:var(--chip)}
-#search-wrap{position:sticky;top:0;z-index:30;padding:9px 0;background:var(--bg)}
+/* Search + genre/throwback bar: pinned as one block, always on screen */
+#sticky-top{position:sticky;top:0;z-index:30;background:var(--bg)}
+#search-wrap{padding:9px 0 0}
 #search{
   width:100%;font-size:14.5px;padding:9px 12px;border-radius:4px;border:1px solid var(--line);
   background:var(--input);color:var(--text);outline:none;
@@ -98,8 +102,10 @@ a{color:inherit}
 }
 .result-count{color:var(--muted);font-size:12.5px;margin:4px 0 8px}
 
-/* genre chips (compact, in place of the old tiles) */
+/* genre chips (compact, in place of the old tiles) — inside the pinned
+   #sticky-top block with the search, so they never scroll away */
 .tiles{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#genre-tiles{padding:2px 0 8px;margin-top:8px}
 .tile{
   background:var(--chip);border:1px solid var(--line);border-radius:999px;
   padding:5px 13px;text-align:left;font-weight:600;font-size:13px;color:var(--text);

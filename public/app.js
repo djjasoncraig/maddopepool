@@ -83,8 +83,16 @@ function groupTracks(tracks) {
 
 /* ---------------- filtering / search ---------------- */
 function haystack(t) {
-  return [t.title, t.artist, t.genre, t.subgenre, fmtBpm(t.bpm), t.bpm, t.key, t.clean_dirty, t.name, t.region, t.version]
+  return [t.title, t.artist, t.genre, t.subgenre, fmtBpm(t.bpm), t.bpm, t.key, t.clean_dirty, t.name, t.region, t.area, t.version]
     .join(' ').toLowerCase();
+}
+/* Throwbacks (Jason, Dec 25): 2009 and older, plus anything tagged 90s
+   or named as a throwback. */
+function isThrowback(t) {
+  const y = parseInt(t.year, 10);
+  if (y && y <= 2009) return true;
+  if ((t.subgenre || '').trim().toLowerCase() === '90s') return true;
+  return /throwback/i.test(t.name || '');
 }
 function matchesQuery(t) {
   if (!QUERY) return true;
@@ -96,6 +104,8 @@ function viewTracks() {
   if (VIEW.type === 'genre') list = list.filter(t => (t.genre || '').trim().toLowerCase() === VIEW.value);
   else if (VIEW.type === 'subgenre') list = list.filter(t => (t.subgenre || '').trim().toLowerCase() === VIEW.value);
   else if (VIEW.type === 'region') list = list.filter(t => (t.region || '') === VIEW.value);
+  else if (VIEW.type === 'area') list = list.filter(t => (t.region || '') === 'North America' && (t.area || '') === VIEW.value);
+  else if (VIEW.type === 'throwbacks') list = list.filter(isThrowback);
   // Default order everywhere: latest added first.
   return list.filter(matchesQuery)
     .sort((a, b) => (b.created_time || '').localeCompare(a.created_time || '') ||
@@ -110,7 +120,9 @@ function mainGenreList() {
   const present = distinct('genre');
   return MAIN_GENRES.filter(m => present.some(p => p.toLowerCase() === m.toLowerCase()));
 }
-const REGION_ORDER = ['North America', 'South America', 'Europe', 'Africa', 'Asia', 'Australia', 'Middle East', 'Unassigned'];
+const REGION_ORDER = ['North America', 'South America', 'Europe', 'Africa', 'Asia', 'Australia', 'Middle East'];
+/* Jason, Dec 25: North America opens into exactly these areas. */
+const AREA_ORDER = ['East Coast', 'West Coast', 'South', 'Midwest'];
 function titleCase(s) { return s.replace(/\w\S*/g, w => w[0].toUpperCase() + w.slice(1)); }
 function distinct(field, order) {
   const map = new Map();
@@ -137,7 +149,17 @@ function renderSidebar() {
   };
   fill($('#nav-genres'), mainGenreList(), 'genre');
   fill($('#nav-subgenres'), distinct('subgenre'), 'subgenre');
-  fill($('#nav-regions'), distinct('region', REGION_ORDER), 'region');
+  // Regions, with North America opening into its areas (dropdown).
+  const regions = distinct('region', REGION_ORDER);
+  const areasPresent = AREA_ORDER.filter(a => TRACKS.some(t => t.region === 'North America' && t.area === a));
+  $('#nav-regions').innerHTML = regions.map(r => {
+    let html = `<button class="nav-item ${VIEW.type === 'region' && VIEW.value === r ? 'active' : ''}" data-type="region" data-value="${esc(r)}">${esc(r)}</button>`;
+    if (r === 'North America' && areasPresent.length) {
+      html += `<div class="nav-sub">${areasPresent.map(a =>
+        `<button class="nav-item ${VIEW.type === 'area' && VIEW.value === a ? 'active' : ''}" data-type="area" data-value="${esc(a)}">${esc(a)}</button>`).join('')}</div>`;
+    }
+    return html;
+  }).join('');
   $$('#side-nav .nav-item[data-view]').forEach(b =>
     b.classList.toggle('active', VIEW.type === b.dataset.view));
   const lu = META.lastUpdated ? new Date(META.lastUpdated) : null;
@@ -221,10 +243,11 @@ function renderMain() {
   $('#genre-tiles').classList.toggle('hidden', isProfile);
   if (isProfile) { renderProfile(); return; }
 
-  // Genre bar stays at the top in every view, All option first.
+  // Genre bar stays at the top in every view: All first, Throwbacks last.
   const allTile = `<button class="tile ${VIEW.type === 'all' ? 'active' : ''}" data-type="all">All</button>`;
+  const throwTile = `<button class="tile ${VIEW.type === 'throwbacks' ? 'active' : ''}" data-type="throwbacks">Throwbacks</button>`;
   $('#genre-tiles').innerHTML = allTile + mainGenreList()
-    .map(g => `<button class="tile ${VIEW.type === 'genre' && VIEW.value === g.toLowerCase() ? 'active' : ''}" data-type="genre" data-value="${esc(g)}">${esc(g)}</button>`).join('');
+    .map(g => `<button class="tile ${VIEW.type === 'genre' && VIEW.value === g.toLowerCase() ? 'active' : ''}" data-type="genre" data-value="${esc(g)}">${esc(g)}</button>`).join('') + throwTile;
 
   const searching = QUERY.length > 0;
   const isHome = VIEW.type === 'all' && !searching;
@@ -235,6 +258,8 @@ function renderMain() {
       VIEW.type === 'genre' ? titleCase(VIEW.value) :
       VIEW.type === 'subgenre' ? VIEW.value :
       VIEW.type === 'region' ? VIEW.value :
+      VIEW.type === 'area' ? VIEW.value :
+      VIEW.type === 'throwbacks' ? 'Throwbacks' :
       `Search: “${QUERY}”`;
   }
   const groups = groupTracks(viewTracks());
@@ -342,8 +367,10 @@ document.addEventListener('click', e => {
   const nav = e.target.closest('[data-type]');
   if (nav) {
     if (nav.dataset.type === 'all') { setView('all'); return; }
+    if (nav.dataset.type === 'throwbacks') { setView('throwbacks'); return; }
     const v = nav.dataset.value;
-    setView(nav.dataset.type, nav.dataset.type === 'region' ? v : v.toLowerCase());
+    const keepCase = nav.dataset.type === 'region' || nav.dataset.type === 'area';
+    setView(nav.dataset.type, keepCase ? v : v.toLowerCase());
     return;
   }
   const nv = e.target.closest('#side-nav .nav-item[data-view]');
