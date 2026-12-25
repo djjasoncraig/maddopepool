@@ -12,6 +12,12 @@ let QUERY = '';
 const audio = $('#audio');
 
 /* ---------------- helpers ---------------- */
+/* BPMs display at the nearest whole number — no decimals. */
+function fmtBpm(b) {
+  if (b === null || b === undefined || b === '') return '';
+  const n = parseFloat(b);
+  return isNaN(n) ? String(b) : String(Math.round(n));
+}
 function fmtTime(s) {
   if (!s || isNaN(s)) return '--:--';
   s = Math.round(s);
@@ -77,7 +83,7 @@ function groupTracks(tracks) {
 
 /* ---------------- filtering / search ---------------- */
 function haystack(t) {
-  return [t.title, t.artist, t.genre, t.subgenre, t.bpm, t.key, t.clean_dirty, t.name, t.region, t.version]
+  return [t.title, t.artist, t.genre, t.subgenre, fmtBpm(t.bpm), t.bpm, t.key, t.clean_dirty, t.name, t.region, t.version]
     .join(' ').toLowerCase();
 }
 function matchesQuery(t) {
@@ -150,7 +156,7 @@ function renderAccount() {
 /* ---------------- track rendering ---------------- */
 function metaLine(t) {
   const bits = [];
-  if (t.bpm) bits.push(`<b>${esc(t.bpm)}</b> BPM`);
+  if (t.bpm) bits.push(`<b>${esc(fmtBpm(t.bpm))}</b> BPM`);
   if (t.genre) bits.push(esc(t.genre));
   if (t.key) bits.push(`Key <b>${esc(t.key)}</b>`);
   bits.push(fmtTime(t.duration_sec));
@@ -190,7 +196,7 @@ function trackRow(g) {
         ${credit}
       </div>
       <div class="c-artist t-artist">${esc(g.artist || '')}</div>
-      <div class="c-bpm">${esc(p.bpm || '')}</div>
+      <div class="c-bpm">${esc(fmtBpm(p.bpm))}</div>
       <div class="c-genre">${esc(p.genre || '')}</div>
       <div class="c-key">${esc(p.key || '')}</div>
       <div class="c-time">${fmtTime(p.duration_sec)}</div>
@@ -435,7 +441,7 @@ async function renderProfile() {
               <input name="artist" value="${esc(u.artist || '')}" placeholder="Artist">
               <input name="genre" value="${esc(u.genre || '')}" placeholder="Genre">
               <input name="subgenre" value="${esc(u.subgenre || '')}" placeholder="Subgenre">
-              <input name="bpm" value="${esc(u.bpm || '')}" placeholder="BPM">
+              <input name="bpm" value="${esc(fmtBpm(u.bpm))}" placeholder="BPM">
               <input name="key" value="${esc(u.key || '')}" placeholder="Key">
               <button class="small-btn" type="submit">Save</button>
             </form>
