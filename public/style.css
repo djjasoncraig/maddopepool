@@ -237,6 +237,15 @@ button.nav-toggle.collapsed .chev{transform:rotate(-90deg)}
 .p-play{
   flex:0 0 40px;width:40px;height:40px;border-radius:50%;background:var(--accent-strong);color:#fff;font-size:15px;
 }
+.p-shuffle{
+  flex:0 0 34px;width:34px;height:34px;border-radius:50%;background:transparent;border:1px solid var(--border);color:var(--muted);font-size:14px;cursor:pointer;
+}
+.p-shuffle.on{background:var(--accent-strong);color:#fff;border-color:var(--accent-strong)}
+.shuffle-btn{
+  margin-top:8px;padding:8px 18px;border-radius:999px;border:1px solid var(--accent);background:transparent;color:var(--accent);font-weight:700;font-size:14px;cursor:pointer;
+}
+.shuffle-btn:hover{opacity:.85}
+.shuffle-btn.on{background:var(--accent-strong);color:#fff;border-color:var(--accent-strong)}
 .p-info{flex:0 1 240px;min-width:0}
 .p-title{font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .p-artist{color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

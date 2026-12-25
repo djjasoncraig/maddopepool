@@ -367,6 +367,26 @@ function setView(type, value = '') {
 /* ---------------- player ---------------- */
 let NOW = null;          // track record currently loaded
 let previewStart = null; // seconds, for visitor previews
+let SHUFFLE = false;     // radio mode: random songs back to back (Jason, Dec 25)
+function shufflePool() {
+  const v = viewTracks();
+  return v.length ? v : TRACKS;
+}
+function playRandom() {
+  const pool = shufflePool();
+  if (!pool.length) return;
+  let pick = pool[Math.floor(Math.random() * pool.length)];
+  if (pool.length > 1 && NOW) {
+    let guard = 0;
+    while (pick.id === NOW.id && guard++ < 8) pick = pool[Math.floor(Math.random() * pool.length)];
+  }
+  playTrack(pick.id);
+}
+function setShuffle(on) {
+  SHUFFLE = !!on;
+  const b = $('#shuffle-btn'); if (b) b.classList.toggle('on', SHUFFLE);
+  const p = $('#p-shuffle'); if (p) p.classList.toggle('on', SHUFFLE);
+}
 function isPreview() { return !USER; }
 
 function playTrack(id) {
@@ -404,6 +424,7 @@ audio.addEventListener('timeupdate', () => {
     $('#p-cur').textContent = fmtTime(audio.currentTime);
   }
   if (isPreview() && previewStart !== null && audio.currentTime > previewStart + 30) {
+    if (SHUFFLE) { previewStart = null; playRandom(); return; }
     audio.pause();
     toast('That was the 30-second preview. Members hear the full track — sign in or sign up.');
   }
@@ -416,6 +437,12 @@ audio.addEventListener('seeked', () => {
 audio.addEventListener('play', syncPlayIcons);
 audio.addEventListener('pause', syncPlayIcons);
 audio.addEventListener('ended', syncPlayIcons);
+audio.addEventListener('ended', () => { if (SHUFFLE) playRandom(); });
+$('#shuffle-btn').onclick = () => {
+  if (!USER) { toast('Shuffle Play is for members — sign in or sign up and the radio is yours.'); openAuth('signin'); return; }
+  setShuffle(true); playRandom();
+};
+$('#p-shuffle').onclick = () => { const on = !SHUFFLE; setShuffle(on); if (on && !NOW) playRandom(); };
 function syncPlayIcons() {
   const playing = !audio.paused && !audio.ended && !!NOW;
   $('#p-play').textContent = playing ? '❚❚' : '▶';
