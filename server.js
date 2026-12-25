@@ -9,6 +9,7 @@ const multer = require('multer');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { Readable } = require('stream');
 const { execFile } = require('child_process');
 
 const store = require('./lib/store');
@@ -62,12 +63,62 @@ app.get('/api/tracks', (req, res) => {
   res.json({ tracks, meta, user: req.user ? auth.publicUser(req.user) : null });
 });
 
-app.get('/api/stream/:id', (req, res) => {
+/*
+ * Drive audio proxy. Drive's usercontent host answers with
+ * `Cross-Origin-Resource-Policy: same-site` (plus a CSP sandbox), so a
+ * browser refuses to play the audio when the player 302-redirects there
+ * from this site's origin — every track failed with "Could not stream".
+ * Fetching the file server-side and piping it through our own origin
+ * fixes playback. The client's Range header is forwarded and Drive's
+ * 206 / Content-Range / Content-Length / Content-Type are passed back,
+ * so seeking and the visitor 30-second mid-song preview keep working.
+ */
+async function proxyDrive(req, res, track, asDownload) {
+  const headers = {};
+  if (req.headers.range) headers.Range = req.headers.range;
+  let up;
+  try {
+    up = await fetch(directDownloadUrl(track.drive_id), { headers, redirect: 'follow' });
+  } catch (e) {
+    if (!res.headersSent) res.status(502).json({ error: 'Could not reach Drive for that track.' });
+    return;
+  }
+  if (!up.ok && up.status !== 206) {
+    try { if (up.body) await up.body.cancel(); } catch (e) { /* already closed */ }
+    if (!res.headersSent) res.status(502).json({ error: 'Drive refused that track.' });
+    return;
+  }
+  res.status(up.status);
+  for (const h of ['content-type', 'content-length', 'content-range']) {
+    const v = up.headers.get(h);
+    if (v) res.setHeader(h, v);
+  }
+  res.setHeader('Accept-Ranges', up.headers.get('accept-ranges') || 'bytes');
+  if (asDownload) {
+    const name = String(track.name || 'track.mp3').replace(/["\r\n]/g, '');
+    res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
+  }
+  if (!up.body) { res.end(); return; }
+  const body = Readable.fromWeb(up.body);
+  req.on('close', () => body.destroy());
+  body.on('error', () => { if (!res.headersSent) res.status(502); res.end(); });
+  body.pipe(res);
+}
+
+app.get('/api/stream/:id', async (req, res) => {
   const { tracks } = getCatalog();
   const t = tracks.find(x => x.id === req.params.id);
   if (!t) return res.status(404).json({ error: 'Track not found.' });
   if (t.source === 'upload') return res.redirect(`/media/${encodeURIComponent(t.file)}`);
-  return res.redirect(directDownloadUrl(t.drive_id));
+  return proxyDrive(req, res, t, false);
+});
+
+app.get('/api/download/:id', async (req, res) => {
+  const { tracks } = getCatalog();
+  const t = tracks.find(x => x.id === req.params.id);
+  if (!t) return res.status(404).json({ error: 'Track not found.' });
+  if (t.source === 'upload') return res.redirect(`/media/${encodeURIComponent(t.file)}`);
+  return proxyDrive(req, res, t, true);
 });
 
 let syncing = false;
