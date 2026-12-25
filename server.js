@@ -15,7 +15,7 @@ const { execFile } = require('child_process');
 const store = require('./lib/store');
 const storage = require('./lib/storage');
 const auth = require('./lib/auth');
-const { buildCatalog, screenReason, parseFilename, directDownloadUrl, normalizeBpm } = require('./lib/catalog-core');
+const { buildCatalog, screenReason, parseFilename, directDownloadUrl, normalizeBpm, regionFor, areaFor } = require('./lib/catalog-core');
 const { loadSources } = require('./lib/sources');
 const { scanDriveFolder } = require('./lib/drive-scan');
 
@@ -249,12 +249,16 @@ app.post('/api/upload', requireAuth, upload.single('file'), async (req, res) => 
     size_mb: Math.round((req.file.size / 1048576) * 10) / 10,
     drive_id: '',
     drive_link: '',
-    region: (req.body.region || '').trim() || 'Unassigned',
+    region: (req.body.region || '').trim() ||
+      regionFor((req.body.artist || meta.artist || parsed.artist || '').trim(),
+                (req.body.genre || meta.genre || '').trim(), (req.body.subgenre || '').trim()),
+    area: '',
     created_time: new Date().toISOString(),
     source: 'upload',
     owner_id: req.user.id,
     uploaded_by: req.user.username || req.user.email
   };
+  if (rec.region === 'North America') rec.area = areaFor(rec.artist);
   const reason = screenReason(rec);
   if (reason) {
     fs.unlink(req.file.path, () => {});
