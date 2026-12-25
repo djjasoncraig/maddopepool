@@ -183,6 +183,10 @@ button.nav-toggle.collapsed .chev{transform:rotate(-90deg)}
 .t-credit{color:var(--accent);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .editor-ig{color:var(--accent);text-decoration:none;font-weight:700}
 .editor-ig:hover{text-decoration:underline}
+.editor-link{color:var(--accent);text-decoration:none;font-weight:700;cursor:pointer}
+.editor-link:hover{text-decoration:underline}
+.ig-pill{display:inline-block;margin-top:6px;padding:4px 12px;border:1px solid var(--accent);border-radius:999px;font-size:13px}
+.ig-pill:hover{text-decoration:none;opacity:.85}
 .c-bpm{font-weight:600;font-size:12.5px}
 .c-genre,.c-key,.c-time{color:var(--muted);font-size:12.5px;white-space:nowrap}
 .c-act{text-align:right}

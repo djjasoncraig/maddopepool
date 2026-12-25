@@ -106,6 +106,7 @@ function viewTracks() {
   else if (VIEW.type === 'region') list = list.filter(t => (t.region || '') === VIEW.value);
   else if (VIEW.type === 'area') list = list.filter(t => (t.region || '') === 'North America' && (t.area || '') === VIEW.value);
   else if (VIEW.type === 'throwbacks') list = list.filter(isThrowback);
+  else if (VIEW.type === 'uploader') list = list.filter(t => t.source === 'upload' && t.uploaded_by === VIEW.value);
   // Default order everywhere: latest added first.
   return list.filter(matchesQuery)
     .sort((a, b) => (b.created_time || '').localeCompare(a.created_time || '') ||
@@ -210,7 +211,7 @@ function renderEditorsList() {
   $('#editors-view').innerHTML = `<div class="editors-grid">${eds.map(ed => `
     <div class="editor-card" data-editor="${esc(ed.name)}">
       ${avatarHtml(ed.name, 'ed-lg')}
-      <div class="ed-name">${editorNameHtml(ed)}</div>
+      <div class="ed-name">${esc(ed.name)}</div>
       ${ed.ig ? `<div class="ed-ig">@${esc(ed.ig)}</div>` : ''}
     </div>`).join('')}</div>`;
 }
@@ -229,7 +230,7 @@ function renderEditorProfile(name) {
       ${avatarHtml(name, 'ed-xl')}
       <div>
         <h2 class="editor-name">${editorNameHtml(ed)}</h2>
-        ${ed.ig ? `<a class="editor-ig ed-handle" href="https://instagram.com/${esc(ed.ig)}" target="_blank" rel="noopener">@${esc(ed.ig)}</a>` : ''}
+        ${ed.ig ? `<a class="editor-ig ed-handle ig-pill" href="https://instagram.com/${esc(ed.ig)}" target="_blank" rel="noopener">Instagram · @${esc(ed.ig)} ↗</a>` : ''}
       </div>
     </div>
     <div class="editor-tracks">${groups.map(trackRow).join('')}</div>`;
@@ -244,15 +245,13 @@ function metaLine(t) {
   bits.push(fmtTime(t.duration_sec));
   return bits.join(' · ');
 }
-/* Whose edit/remix is it — with their Instagram @ linked when we have it
-   (Jason, Dec 25: "@itsdjsms Edit"). */
+/* Whose edit/remix is it — the name links to the editor's profile page
+   on this site; their Instagram lives on that profile page
+   (Jason, Dec 25). */
 function editorCreditHtml(t) {
   if (!t.editor) return '';
-  let kind = t.editor_kind || '';
-  const credit = t.editor_ig
-    ? `<a class="editor-ig" href="https://instagram.com/${esc(t.editor_ig)}" target="_blank" rel="noopener">@${esc(t.editor_ig)}</a>`
-    : esc(t.editor);
-  return `${credit}${kind ? ' ' + esc(kind) : ''}`;
+  const kind = t.editor_kind || '';
+  return `<a class="editor-link" data-editor-link="${esc(t.editor)}">${esc(t.editor)}</a>${kind ? ' ' + esc(kind) : ''}`;
 }
 function versionLabel(t) {
   const cd = t.clean_dirty ? ` · ${esc(t.clean_dirty)}` : '';
@@ -274,7 +273,7 @@ function trackRow(g) {
   const p = g.primary;
   const multi = g.versions.length > 1;
   const credit = p.source === 'upload' && p.uploaded_by
-    ? `<div class="t-credit">Uploaded by ${esc(p.uploaded_by)}</div>`
+    ? `<div class="t-credit">Uploaded by <a class="editor-link" data-uploader-link="${esc(p.uploaded_by)}">${esc(p.uploaded_by)}</a></div>`
     : (!multi && p.editor ? `<div class="t-credit">${editorCreditHtml(p)}</div>` : '');
   const versionsHtml = multi ? `
     <div class="versions hidden" id="v-${CSS.escape(g.key)}">
@@ -347,6 +346,7 @@ function renderMain() {
       VIEW.type === 'region' ? VIEW.value :
       VIEW.type === 'area' ? VIEW.value :
       VIEW.type === 'throwbacks' ? 'Throwbacks' :
+      VIEW.type === 'uploader' ? `Uploads by ${VIEW.value}` :
       `Search: “${QUERY}”`;
   }
   const groups = groupTracks(viewTracks());
@@ -453,6 +453,10 @@ document.addEventListener('click', e => {
   }
   const bk = e.target.closest('[data-back-editors]');
   if (bk) { setView('editors'); return; }
+  const edl = e.target.closest('[data-editor-link]');
+  if (edl) { setView('editor', edl.dataset.editorLink); return; }
+  const upl = e.target.closest('[data-uploader-link]');
+  if (upl) { setView('uploader', upl.dataset.uploaderLink); return; }
   const edCard = e.target.closest('[data-editor]');
   if (edCard && !e.target.closest('a')) { setView('editor', edCard.dataset.editor); return; }
   const tg = e.target.closest('[data-navtoggle]');
@@ -473,7 +477,7 @@ let searchTimer = null;
 $('#search').addEventListener('input', e => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(() => {
-    if (VIEW.type === 'editors' || VIEW.type === 'editor') { VIEW = { type: 'all', value: '' }; renderSidebar(); }
+    if (VIEW.type === 'editors' || VIEW.type === 'editor' || VIEW.type === 'uploader') { VIEW = { type: 'all', value: '' }; renderSidebar(); }
     QUERY = e.target.value.trim(); renderMain();
   }, 120);
 });
