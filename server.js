@@ -12,6 +12,34 @@ const path = require('path');
 const { Readable } = require('stream');
 const { execFile } = require('child_process');
 
+/* ---------- secret-file env loader (Render Secret Files) ----------
+ * Render mounts secret files at /etc/secrets/<name>. If a `.env` secret
+ * file exists, load its KEY=VALUE lines into process.env WITHOUT
+ * overwriting variables already set. This is a fallback path for the
+ * Google OAuth credentials in case dashboard env vars don't reach the
+ * process. Runs before any lib module reads process.env. */
+(function loadSecretEnv() {
+  const candidates = [
+    process.env.SECRET_ENV_PATH,
+    '/etc/secrets/.env',
+    path.join(__dirname, '.env')
+  ].filter(Boolean);
+  for (const file of candidates) {
+    try {
+      const text = fs.readFileSync(file, 'utf8');
+      for (const line of text.split(/\r?\n/)) {
+        const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
+        if (!m) continue;
+        const key = m[1];
+        let val = m[2];
+        if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) val = val.slice(1, -1);
+        if (val && process.env[key] === undefined) process.env[key] = val;
+      }
+      console.log('Loaded secret env file:', file);
+    } catch (_) { /* not present — fine */ }
+  }
+})();
+
 const store = require('./lib/store');
 const storage = require('./lib/storage');
 const auth = require('./lib/auth');
