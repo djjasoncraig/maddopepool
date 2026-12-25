@@ -15,7 +15,7 @@ const { execFile } = require('child_process');
 const store = require('./lib/store');
 const storage = require('./lib/storage');
 const auth = require('./lib/auth');
-const { buildCatalog, screenReason, parseFilename, directDownloadUrl } = require('./lib/catalog-core');
+const { buildCatalog, screenReason, parseFilename, directDownloadUrl, normalizeBpm } = require('./lib/catalog-core');
 const { loadSources } = require('./lib/sources');
 const { scanDriveFolder } = require('./lib/drive-scan');
 
@@ -240,7 +240,7 @@ app.post('/api/upload', requireAuth, upload.single('file'), async (req, res) => 
     title: (req.body.title || meta.title || parsed.title || '').trim(),
     genre: (req.body.genre || meta.genre || '').trim(),
     subgenre: (req.body.subgenre || '').trim(),
-    bpm: (req.body.bpm || '').trim(),
+    bpm: normalizeBpm((req.body.bpm || '').trim()),
     key: (req.body.key || '').trim(),
     year: (req.body.year || '').trim(),
     duration_sec: meta.duration || 0,
@@ -286,7 +286,9 @@ app.patch('/api/uploads/:id', requireAuth, (req, res) => {
   if (!found) return;
   const { tracks, meta, track } = found;
   for (const f of ['title', 'artist', 'genre', 'subgenre', 'region', 'bpm', 'key', 'year']) {
-    if (req.body[f] !== undefined) track[f] = String(req.body[f]).trim();
+    if (req.body[f] !== undefined) {
+      track[f] = f === 'bpm' ? normalizeBpm(String(req.body[f]).trim()) : String(req.body[f]).trim();
+    }
   }
   const reason = screenReason(track);
   if (reason) return res.status(400).json({ error: `Those details can't go in the pool: ${reason}.` });
