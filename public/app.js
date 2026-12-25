@@ -103,7 +103,13 @@ function viewTracks() {
 }
 
 /* ---------------- sidebar ---------------- */
-const GENRE_ORDER = ['Hip-Hop', 'Top 40', 'Dance', 'Latin', 'R&B', 'Urban', 'Timeless'];
+/* Jason, Dec 25: these are the only genres shown (top tiles + sidebar),
+   in this order. Other genre tags stay on the songs themselves. */
+const MAIN_GENRES = ['Hip-Hop', 'Top 40', 'Dance', 'Latin', 'R&B', 'Rock', 'Country'];
+function mainGenreList() {
+  const present = distinct('genre');
+  return MAIN_GENRES.filter(m => present.some(p => p.toLowerCase() === m.toLowerCase()));
+}
 const REGION_ORDER = ['North America', 'South America', 'Europe', 'Africa', 'Asia', 'Australia', 'Middle East', 'Unassigned'];
 function titleCase(s) { return s.replace(/\w\S*/g, w => w[0].toUpperCase() + w.slice(1)); }
 function distinct(field, order) {
@@ -129,7 +135,7 @@ function renderSidebar() {
     el.innerHTML = values.map(v =>
       `<button class="nav-item ${VIEW.type === type && VIEW.value === (type === 'region' ? v : v.toLowerCase()) ? 'active' : ''}" data-type="${type}" data-value="${esc(v)}">${esc(v)}</button>`).join('');
   };
-  fill($('#nav-genres'), distinct('genre', GENRE_ORDER), 'genre');
+  fill($('#nav-genres'), mainGenreList(), 'genre');
   fill($('#nav-subgenres'), distinct('subgenre'), 'subgenre');
   fill($('#nav-regions'), distinct('region', REGION_ORDER), 'region');
   $$('#side-nav .nav-item[data-view]').forEach(b =>
@@ -227,7 +233,7 @@ function renderMain() {
   }
   if (isHome) {
     // genre tiles
-    $('#genre-tiles').innerHTML = distinct('genre', GENRE_ORDER).slice(0, 8)
+    $('#genre-tiles').innerHTML = mainGenreList()
       .map(g => `<button class="tile" data-type="genre" data-value="${esc(g)}">${esc(g)}</button>`).join('');
   }
   const groups = groupTracks(viewTracks());
