@@ -218,7 +218,13 @@ function renderMain() {
   const libHead = $('#lib-head');
   if (libHead) libHead.classList.toggle('hidden', isProfile);
   $('#home-sections').classList.toggle('hidden', isProfile);
+  $('#genre-tiles').classList.toggle('hidden', isProfile);
   if (isProfile) { renderProfile(); return; }
+
+  // Genre bar stays at the top in every view, All option first.
+  const allTile = `<button class="tile ${VIEW.type === 'all' ? 'active' : ''}" data-type="all">All</button>`;
+  $('#genre-tiles').innerHTML = allTile + mainGenreList()
+    .map(g => `<button class="tile ${VIEW.type === 'genre' && VIEW.value === g.toLowerCase() ? 'active' : ''}" data-type="genre" data-value="${esc(g)}">${esc(g)}</button>`).join('');
 
   const searching = QUERY.length > 0;
   const isHome = VIEW.type === 'all' && !searching;
@@ -231,14 +237,7 @@ function renderMain() {
       VIEW.type === 'region' ? VIEW.value :
       `Search: “${QUERY}”`;
   }
-  if (isHome) {
-    // genre tiles
-    $('#genre-tiles').innerHTML = mainGenreList()
-      .map(g => `<button class="tile" data-type="genre" data-value="${esc(g)}">${esc(g)}</button>`).join('');
-  }
   const groups = groupTracks(viewTracks());
-  $('#result-count').textContent =
-    `${groups.length} song${groups.length === 1 ? '' : 's'}${searching ? ` matching “${QUERY}”` : ''}`;
   $('#track-list').innerHTML = groups.length
     ? groups.map(trackRow).join('')
     : '<div class="empty">No tracks match. Try another search.</div>';
@@ -342,6 +341,7 @@ document.addEventListener('click', e => {
   }
   const nav = e.target.closest('[data-type]');
   if (nav) {
+    if (nav.dataset.type === 'all') { setView('all'); return; }
     const v = nav.dataset.value;
     setView(nav.dataset.type, nav.dataset.type === 'region' ? v : v.toLowerCase());
     return;
@@ -360,7 +360,7 @@ $('#sync-btn').onclick = async () => {
     const r = await fetch('/api/sync', { method: 'POST' });
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || 'Sync failed');
-    toast(`Sync done — ${j.meta.driveCount} tracks in the pool.`);
+    toast('Sync done — the library is up to date.');
     await loadCatalog();
   } catch (err) { toast(err.message); }
 };
@@ -430,7 +430,7 @@ async function renderProfile() {
       <input id="dz-input" type="file" accept=".mp3,audio/mpeg" multiple class="hidden">
     </div>
     <div class="profile-card">
-      <h3>My Uploads (${mine.length})</h3>
+      <h3>My Uploads</h3>
       <div id="my-uploads">
         ${mine.length ? mine.map(u => `
           <div class="my-upload" data-id="${esc(u.id)}">
