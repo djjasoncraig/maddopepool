@@ -154,6 +154,8 @@ a{color:inherit}
 .t-title{display:block;font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .t-artist{display:block;color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .t-credit{color:var(--accent);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.editor-ig{color:var(--accent);text-decoration:none;font-weight:700}
+.editor-ig:hover{text-decoration:underline}
 .c-bpm{font-weight:600;font-size:12.5px}
 .c-genre,.c-key,.c-time{color:var(--muted);font-size:12.5px;white-space:nowrap}
 .c-act{text-align:right}
