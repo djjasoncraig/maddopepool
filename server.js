@@ -146,6 +146,60 @@ app.get('/api/download/:id', async (req, res) => {
   return proxyDrive(req, res, t, true);
 });
 
+/* ---------- one-time Drive connection (owner) ----------
+ * Jason signs in on the site, opens /api/drive/connect, consents on
+ * Google, and the callback shows him the refresh token ONCE so he can
+ * paste it into Render as GOOGLE_REFRESH_TOKEN. The token is never
+ * stored on the server (the free-tier disk wipes anyway). Both routes
+ * require a signed-in member session. */
+const PUBLIC_URL = process.env.MDRP_PUBLIC_URL || 'https://mad-dope-record-pool.onrender.com';
+
+app.get('/api/drive/connect', requireAuth, (req, res) => {
+  const id = process.env.GOOGLE_CLIENT_ID;
+  if (!id) return res.status(400).send('GOOGLE_CLIENT_ID is not set on the server yet — add the OAuth credentials in Render first.');
+  const params = new URLSearchParams({
+    client_id: id,
+    redirect_uri: `${PUBLIC_URL}/api/drive/callback`,
+    response_type: 'code',
+    scope: 'https://www.googleapis.com/auth/drive',
+    access_type: 'offline',
+    prompt: 'consent',
+    login_hint: 'iamjasoncraig@gmail.com'
+  });
+  res.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params}`);
+});
+
+app.get('/api/drive/callback', requireAuth, async (req, res) => {
+  const code = req.query.code;
+  if (!code) return res.status(400).send('Google did not return a code.');
+  try {
+    const r = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        code,
+        client_id: process.env.GOOGLE_CLIENT_ID,
+        client_secret: process.env.GOOGLE_CLIENT_SECRET,
+        redirect_uri: `${PUBLIC_URL}/api/drive/callback`,
+        grant_type: 'authorization_code'
+      })
+    });
+    const j = await r.json();
+    if (!r.ok || !j.refresh_token) {
+      return res.status(400).send('Google did not issue a refresh token. Remove "Mad Dope Record Pool" under Google Account → Security → Third-party access, then open /api/drive/connect again.');
+    }
+    res.set('Content-Type', 'text/html');
+    res.send(`<!DOCTYPE html><html><body style="font-family:sans-serif;background:#111;color:#eee;padding:24px">
+      <h2>Drive connected — one last paste</h2>
+      <p>Copy this refresh token and paste it in Render → your service → Environment as <b>GOOGLE_REFRESH_TOKEN</b>, then save (the site restarts itself). This page is the only place the token is shown.</p>
+      <textarea readonly style="width:100%;height:90px" onclick="this.select()">${j.refresh_token}</textarea>
+      <p>After the restart, uploads from the site land in the MAD DOPE RECORD POOL Drive folder.</p>
+      </body></html>`);
+  } catch (e) {
+    res.status(502).send('Token exchange failed — try /api/drive/connect again.');
+  }
+});
+
 let syncing = false;
 async function runSync() {
   const files = await scanDriveFolder();
