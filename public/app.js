@@ -34,7 +34,7 @@ function streamUrl(t) {
 function downloadUrl(t) {
   return t.source === 'upload'
     ? `/media/${encodeURIComponent(t.file)}`
-    : `https://drive.usercontent.google.com/download?id=${t.drive_id}&export=download`;
+    : `/api/download/${t.id}`;
 }
 
 /* ---------------- grouping: one entry per song, versions inside ---------------- */
@@ -180,15 +180,18 @@ function trackRow(g) {
     </div>` : '';
   return `
   <div class="track" data-group="${esc(g.key)}">
-    <div class="track-main">
+    <div class="track-main lib-grid">
       ${playBtn(p, 'play-btn')}
-      <div class="t-info">
-        <div class="t-title">${esc(g.title)}</div>
-        <div class="t-artist">${esc(g.artist || '')}</div>
+      <div class="c-title">
+        <span class="t-title">${esc(g.title)}</span>
         ${credit}
       </div>
-      ${multi ? `<button class="versions-btn" data-versions="${esc(g.key)}">${g.versions.length} versions ▾</button>` : dlBtn(p)}
-      <div class="t-meta">${metaLine(p)}</div>
+      <div class="c-artist t-artist">${esc(g.artist || '')}</div>
+      <div class="c-bpm">${esc(p.bpm || '')}</div>
+      <div class="c-genre">${esc(p.genre || '')}</div>
+      <div class="c-key">${esc(p.key || '')}</div>
+      <div class="c-time">${fmtTime(p.duration_sec)}</div>
+      <div class="c-act">${multi ? `<button class="versions-btn" data-versions="${esc(g.key)}">${g.versions.length} versions ▾</button>` : dlBtn(p)}</div>
     </div>
     ${versionsHtml}
   </div>`;
@@ -196,14 +199,15 @@ function trackRow(g) {
 function chartRow(g, rank) {
   const p = g.primary;
   return `
-  <div class="chart-row" data-play="${esc(p.id)}">
+  <div class="chart-row chart-grid" data-play="${esc(p.id)}">
     <span class="rank">${rank}</span>
     ${playBtn(p, 'play-btn')}
-    <div class="t-info">
-      <div class="t-title">${esc(g.title)}</div>
-      <div class="t-artist">${esc(g.artist || '')}</div>
-    </div>
-    <div class="t-meta">${metaLine(p)}</div>
+    <div class="c-title"><span class="t-title">${esc(g.title)}</span></div>
+    <div class="c-artist t-artist">${esc(g.artist || '')}</div>
+    <div class="c-bpm">${esc(p.bpm || '')}</div>
+    <div class="c-genre">${esc(p.genre || '')}</div>
+    <div class="c-key">${esc(p.key || '')}</div>
+    <div class="c-time">${fmtTime(p.duration_sec)}</div>
   </div>`;
 }
 
@@ -211,6 +215,8 @@ function renderMain() {
   const isProfile = VIEW.type === 'profile';
   $('#profile-view').classList.toggle('hidden', !isProfile);
   $('#track-list').classList.toggle('hidden', isProfile);
+  const libHead = $('#lib-head');
+  if (libHead) libHead.classList.toggle('hidden', isProfile);
   $('#chart').closest('#home-sections').classList.toggle('hidden', isProfile);
   if (isProfile) { renderProfile(); return; }
 
@@ -312,6 +318,8 @@ function syncPlayIcons() {
     const on = NOW && b.dataset.play === NOW.id;
     b.textContent = on && playing ? '❚❚' : '▶';
     b.classList.toggle('playing', !!(on && playing));
+    const row = b.closest('.track, .chart-row, .version-row');
+    if (row) row.classList.toggle('now-playing', !!on);
   });
 }
 $('#p-play').onclick = () => { if (NOW) audio.paused ? audio.play() : audio.pause(); };
