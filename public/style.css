@@ -59,6 +59,33 @@ a{color:inherit}
   margin:14px 9px 4px;font-size:10.5px;font-weight:700;letter-spacing:.14em;
   color:var(--faint);text-transform:uppercase;
 }
+button.nav-toggle{
+  display:flex;justify-content:space-between;align-items:center;width:calc(100% - 18px);
+  background:none;border:none;cursor:pointer;font-family:inherit;padding:0;
+}
+button.nav-toggle .chev{transition:transform .15s;font-size:10px}
+button.nav-toggle.collapsed .chev{transform:rotate(-90deg)}
+/* ---------- editors ---------- */
+.editors-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
+.editor-card{
+  background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+  padding:16px 10px;text-align:center;cursor:pointer;
+}
+.editor-card:hover{border-color:var(--accent)}
+.ed-avatar{
+  position:relative;display:inline-flex;align-items:center;justify-content:center;
+  border-radius:50%;background:var(--chip);overflow:hidden;flex:none;vertical-align:middle;
+}
+.ed-avatar .ed-initials{font-weight:800;color:var(--muted)}
+.ed-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ed-lg{width:64px;height:64px}.ed-lg .ed-initials{font-size:20px}
+.ed-xl{width:96px;height:96px}.ed-xl .ed-initials{font-size:32px}
+.ed-name{margin-top:9px;font-weight:700;font-size:14px}
+.ed-ig{color:var(--muted);font-size:12px;margin-top:2px}
+.editor-head{display:flex;align-items:center;gap:16px;margin:16px 0 6px}
+.editor-name{font-size:22px;font-weight:800;line-height:1.15}
+.ed-handle{font-size:14px}
+.editor-tracks{margin-top:8px}
 .side-foot{padding:10px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:7px}
 .side-btn{
   display:block;text-align:center;padding:7px;border-radius:var(--radius);background:var(--chip);
