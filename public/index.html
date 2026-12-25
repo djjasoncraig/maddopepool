@@ -21,15 +21,16 @@
 
     <nav id="side-nav">
       <button class="nav-item active" data-view="all">All Tracks</button>
+      <button class="nav-item" data-view="editors">Editors</button>
 
-      <div class="nav-head">Genres</div>
-      <div id="nav-genres"></div>
+      <button class="nav-head nav-toggle" data-navtoggle="nav-genres">Genres <span class="chev">▾</span></button>
+      <div id="nav-genres" class="nav-body"></div>
 
-      <div class="nav-head">Subgenres</div>
-      <div id="nav-subgenres"></div>
+      <button class="nav-head nav-toggle" data-navtoggle="nav-subgenres">Subgenres <span class="chev">▾</span></button>
+      <div id="nav-subgenres" class="nav-body"></div>
 
-      <div class="nav-head">Regions</div>
-      <div id="nav-regions"></div>
+      <button class="nav-head nav-toggle" data-navtoggle="nav-regions">Regions <span class="chev">▾</span></button>
+      <div id="nav-regions" class="nav-body"></div>
     </nav>
 
     <div class="side-foot">
@@ -73,6 +74,7 @@
       <span></span>
     </div>
     <div id="track-list"></div>
+    <div id="editors-view" class="hidden"></div>
     <div id="profile-view" class="hidden"></div>
   </main>
 </div>
