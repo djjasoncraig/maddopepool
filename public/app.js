@@ -507,6 +507,18 @@ $('#sync-btn').onclick = async () => {
     await loadCatalog();
   } catch (err) { toast(err.message); }
 };
+/* Add Music uploads happen on the site itself (files are sent to Drive
+ * behind the scenes) — never a link out to Drive. */
+let pendingUpload = false;
+$('#add-music').onclick = () => {
+  if (!USER) {
+    pendingUpload = true;
+    toast('Sign in to add music — uploads happen right here on the site.');
+    openAuth('signin');
+    return;
+  }
+  setView('profile');
+};
 
 /* ---------------- auth ---------------- */
 function openAuth(which) {
@@ -539,6 +551,7 @@ async function submitAuth(form, url) {
   closeAuth();
   toast(`Welcome, ${USER.username || USER.email}. Full playback + downloads are on.`);
   renderSidebar(); renderMain();
+  if (pendingUpload) { pendingUpload = false; setView('profile'); }
 }
 $('#signin-form').addEventListener('submit', e => { e.preventDefault(); submitAuth(e.target, '/api/signin'); });
 $('#signup-form').addEventListener('submit', e => { e.preventDefault(); submitAuth(e.target, '/api/signup'); });
