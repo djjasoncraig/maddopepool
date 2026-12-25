@@ -69,6 +69,9 @@ function groupTracks(tracks) {
       created: versions.reduce((m, v) => (v.created_time > m ? v.created_time : m), '')
     });
   }
+  // Songs display newest-added first by default.
+  groups.sort((a, b) => (b.created || '').localeCompare(a.created || '') ||
+    (a.title || '').localeCompare(b.title || ''));
   return groups;
 }
 
@@ -87,10 +90,10 @@ function viewTracks() {
   if (VIEW.type === 'genre') list = list.filter(t => (t.genre || '').trim().toLowerCase() === VIEW.value);
   else if (VIEW.type === 'subgenre') list = list.filter(t => (t.subgenre || '').trim().toLowerCase() === VIEW.value);
   else if (VIEW.type === 'region') list = list.filter(t => (t.region || '') === VIEW.value);
-  else if (VIEW.type === 'recent') {
-    return [...list].sort((a, b) => (b.created_time || '').localeCompare(a.created_time || '')).slice(0, 50);
-  }
-  return list.filter(matchesQuery);
+  // Default order everywhere: latest added first.
+  return list.filter(matchesQuery)
+    .sort((a, b) => (b.created_time || '').localeCompare(a.created_time || '') ||
+      (a.title || '').localeCompare(b.title || ''));
 }
 
 /* ---------------- sidebar ---------------- */
@@ -196,28 +199,13 @@ function trackRow(g) {
     ${versionsHtml}
   </div>`;
 }
-function chartRow(g, rank) {
-  const p = g.primary;
-  return `
-  <div class="chart-row chart-grid" data-play="${esc(p.id)}">
-    <span class="rank">${rank}</span>
-    ${playBtn(p, 'play-btn')}
-    <div class="c-title"><span class="t-title">${esc(g.title)}</span></div>
-    <div class="c-artist t-artist">${esc(g.artist || '')}</div>
-    <div class="c-bpm">${esc(p.bpm || '')}</div>
-    <div class="c-genre">${esc(p.genre || '')}</div>
-    <div class="c-key">${esc(p.key || '')}</div>
-    <div class="c-time">${fmtTime(p.duration_sec)}</div>
-  </div>`;
-}
-
 function renderMain() {
   const isProfile = VIEW.type === 'profile';
   $('#profile-view').classList.toggle('hidden', !isProfile);
   $('#track-list').classList.toggle('hidden', isProfile);
   const libHead = $('#lib-head');
   if (libHead) libHead.classList.toggle('hidden', isProfile);
-  $('#chart').closest('#home-sections').classList.toggle('hidden', isProfile);
+  $('#home-sections').classList.toggle('hidden', isProfile);
   if (isProfile) { renderProfile(); return; }
 
   const searching = QUERY.length > 0;
@@ -226,7 +214,6 @@ function renderMain() {
   $('#view-title').classList.toggle('hidden', isHome);
   if (!isHome) {
     $('#view-title').textContent =
-      VIEW.type === 'recent' ? 'Recently Added' :
       VIEW.type === 'genre' ? titleCase(VIEW.value) :
       VIEW.type === 'subgenre' ? VIEW.value :
       VIEW.type === 'region' ? VIEW.value :
@@ -236,13 +223,9 @@ function renderMain() {
     // genre tiles
     $('#genre-tiles').innerHTML = distinct('genre', GENRE_ORDER).slice(0, 8)
       .map(g => `<button class="tile" data-type="genre" data-value="${esc(g)}">${esc(g)}</button>`).join('');
-    // chart: 10 most recent
-    const recent = [...TRACKS].sort((a, b) => (b.created_time || '').localeCompare(a.created_time || '')).slice(0, 10);
-    $('#chart').innerHTML = groupTracks(recent).map((g, i) => chartRow(g, i + 1)).join('') || '<div class="empty">Nothing here yet.</div>';
   }
   const groups = groupTracks(viewTracks());
   $('#result-count').textContent =
-    VIEW.type === 'recent' ? 'The newest tracks in the pool' :
     `${groups.length} song${groups.length === 1 ? '' : 's'}${searching ? ` matching “${QUERY}”` : ''}`;
   $('#track-list').innerHTML = groups.length
     ? groups.map(trackRow).join('')
