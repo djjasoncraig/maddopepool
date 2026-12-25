@@ -105,11 +105,33 @@ async function proxyDrive(req, res, track, asDownload) {
   body.pipe(res);
 }
 
+/* Stream/download a member upload that lives in Drive: fetched with the
+ * service account's credentials and piped through this origin. */
+async function proxyDriveUpload(req, res, fileId, download, filename) {
+  let up;
+  try {
+    up = await storage.driveFetch(fileId, req.headers.range);
+  } catch (e) { return res.status(502).json({ error: 'Could not fetch that upload from Drive.' }); }
+  res.status(up.status);
+  for (const h of ['content-type', 'content-length', 'content-range', 'accept-ranges'])
+    if (up.headers.get(h)) res.set(h, up.headers.get(h));
+  res.set('Accept-Ranges', 'bytes');
+  if (download) res.set('Content-Disposition', `attachment; filename="${String(filename || 'track.mp3').replace(/"/g, '')}"`);
+  if (!up.body) { res.end(); return; }
+  const body = Readable.fromWeb(up.body);
+  req.on('close', () => body.destroy());
+  body.on('error', () => { if (!res.headersSent) res.status(502); res.end(); });
+  body.pipe(res);
+}
+
 app.get('/api/stream/:id', async (req, res) => {
   const { tracks } = getCatalog();
   const t = tracks.find(x => x.id === req.params.id);
   if (!t) return res.status(404).json({ error: 'Track not found.' });
-  if (t.source === 'upload') return res.redirect(`/media/${encodeURIComponent(t.file)}`);
+  if (t.source === 'upload') {
+    if (storage.isDrive(t.file)) return proxyDriveUpload(req, res, t.file.slice(6), false);
+    return res.redirect(`/media/${encodeURIComponent(t.file)}`);
+  }
   return proxyDrive(req, res, t, false);
 });
 
@@ -117,7 +139,10 @@ app.get('/api/download/:id', async (req, res) => {
   const { tracks } = getCatalog();
   const t = tracks.find(x => x.id === req.params.id);
   if (!t) return res.status(404).json({ error: 'Track not found.' });
-  if (t.source === 'upload') return res.redirect(`/media/${encodeURIComponent(t.file)}`);
+  if (t.source === 'upload') {
+    if (storage.isDrive(t.file)) return proxyDriveUpload(req, res, t.file.slice(6), true, t.name);
+    return res.redirect(`/media/${encodeURIComponent(t.file)}`);
+  }
   return proxyDrive(req, res, t, true);
 });
 
@@ -264,7 +289,7 @@ app.post('/api/upload', requireAuth, upload.single('file'), async (req, res) => 
     fs.unlink(req.file.path, () => {});
     return res.status(400).json({ error: `That file can't go in the pool: ${reason}.` });
   }
-  rec.file = storage.save(req.file.path, req.file.originalname);
+  rec.file = await storage.save(req.file.path, req.file.originalname);
   const { tracks, meta: catMeta } = getCatalog();
   tracks.push(rec);
   catMeta.lastUpdated = new Date().toISOString();
@@ -316,7 +341,7 @@ app.post('/api/uploads/:id/replace', requireAuth, upload.single('file'), async (
     fs.unlink(req.file.path, () => {});
     return res.status(400).json({ error: `That file can't go in the pool: ${reason}.` });
   }
-  track.file = storage.save(req.file.path, req.file.originalname);
+  track.file = await storage.save(req.file.path, req.file.originalname);
   track.name = req.file.originalname;
   track.created_time = new Date().toISOString();
   storage.remove(oldFile);
