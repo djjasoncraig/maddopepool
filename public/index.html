@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>MAD DOPE RECORD POOL</title>
+<meta name="description" content="MAD DOPE RECORD POOL — DJ Jason Craig's record pool. Browse, preview, download. Members upload.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23111111'/%3E%3Ccircle cx='32' cy='32' r='29' fill='none' stroke='%23f7b500' stroke-width='2'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23f7b500' stroke-width='1.5'/%3E%3Ccircle cx='32' cy='32' r='12' fill='none' stroke='%23f7b500' stroke-width='1.5'/%3E%3Ccircle cx='32' cy='32' r='4' fill='%23f7b500'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body data-theme="night">
+<div id="app">
+  <!-- ===== Sidebar ===== -->
+  <aside id="sidebar">
+    <div class="brand">
+      <div class="md-logo" aria-hidden="true">
+        <svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" class="lg-ring"/><circle cx="32" cy="32" r="21" class="lg-ring thin"/><circle cx="32" cy="32" r="13" class="lg-ring thin"/><circle cx="32" cy="32" r="4.5" class="lg-dot"/><text x="32" y="38.5" text-anchor="middle" class="lg-text">MD</text></svg>
+      </div>
+      <div class="brand-name">MAD DOPE<br><span>RECORD POOL</span></div>
+    </div>
+
+    <nav id="side-nav">
+      <button class="nav-item active" data-view="all">All Tracks</button>
+      <button class="nav-item" data-view="recent">Recently Added</button>
+
+      <div class="nav-head">Genres</div>
+      <div id="nav-genres"></div>
+
+      <div class="nav-head">Subgenres</div>
+      <div id="nav-subgenres"></div>
+
+      <div class="nav-head">Regions</div>
+      <div id="nav-regions"></div>
+    </nav>
+
+    <div class="side-foot">
+      <button id="sync-btn" class="side-btn">⟳ Sync Library</button>
+      <a id="add-music" class="side-btn" href="https://drive.google.com/drive/folders/1Zq63xlxJQ14ivRmxGB-0M9_NuX9x_TfY" target="_blank" rel="noopener">＋ Add Music</a>
+      <div id="account-box"></div>
+      <div id="last-updated" class="last-updated"></div>
+    </div>
+  </aside>
+  <div id="scrim"></div>
+
+  <!-- ===== Main ===== -->
+  <main id="main">
+    <header id="topbar">
+      <button id="menu-btn" aria-label="Menu">☰</button>
+      <h1>WELCOME TO THE <span class="gold">MAD DOPE RECORD POOL</span></h1>
+      <button id="theme-toggle" aria-label="Day / night mode">☀</button>
+    </header>
+
+    <div id="search-wrap">
+      <input id="search" type="search" placeholder="Search title, artist, genre, subgenre, BPM, key…" autocomplete="off">
+    </div>
+
+    <section id="home-sections">
+      <div id="genre-tiles" class="tiles"></div>
+      <h2 class="section-title">🔥 Recently Added</h2>
+      <div id="chart"></div>
+      <h2 class="section-title" id="all-title">All Tracks</h2>
+    </section>
+
+    <h2 class="section-title hidden" id="view-title"></h2>
+    <div id="result-count" class="result-count"></div>
+    <div id="track-list"></div>
+    <div id="profile-view" class="hidden"></div>
+  </main>
+</div>
+
+<!-- ===== Player (hidden until first play) ===== -->
+<div id="player" class="player-hidden">
+  <div class="player-main">
+    <button id="p-play" class="p-play" aria-label="Play or pause">▶</button>
+    <div class="p-info">
+      <div id="p-title" class="p-title">—</div>
+      <div id="p-artist" class="p-artist">—</div>
+    </div>
+    <div class="p-progress">
+      <span id="p-cur">0:00</span>
+      <input id="p-seek" type="range" min="0" max="1000" value="0">
+      <span id="p-dur">0:00</span>
+    </div>
+    <span id="p-badge" class="p-badge"></span>
+    <a id="p-download" class="p-download hidden" download>⬇</a>
+    <button id="p-min" class="p-min" aria-label="Minimize player">⌄</button>
+  </div>
+  <div class="player-slim hidden">
+    <span class="slim-disc">●</span>
+    <span id="slim-title" class="slim-title">—</span>
+    <button id="s-play" class="s-play" aria-label="Play or pause">▶</button>
+    <button id="p-max" class="p-max" aria-label="Show player">⌃</button>
+  </div>
+</div>
+<audio id="audio" preload="none"></audio>
+
+<!-- ===== Auth modal ===== -->
+<div id="auth-modal" class="modal hidden">
+  <div class="modal-card">
+    <button class="modal-x" data-close>✕</button>
+    <div class="modal-tabs">
+      <button id="tab-signin" class="active">Sign In</button>
+      <button id="tab-signup">Sign Up</button>
+    </div>
+
+    <form id="signin-form">
+      <label>Email or DJ name
+        <input name="identifier" required autocomplete="username" placeholder="Email or your DJ name">
+      </label>
+      <label>Password
+        <input name="password" type="password" required autocomplete="current-password">
+      </label>
+      <p class="case-note">Sign-in is case sensitive — type your email/DJ name and password exactly as you set them.</p>
+      <div class="form-err"></div>
+      <button class="gold-btn" type="submit">Sign In</button>
+    </form>
+
+    <form id="signup-form" class="hidden">
+      <label>Email address
+        <input name="email" type="email" required autocomplete="email" placeholder="you@example.com">
+      </label>
+      <label>DJ name (username) — optional, you can set it on your profile
+        <input name="username" autocomplete="off" placeholder="e.g. DJ Jason Craig">
+      </label>
+      <label>Password (8+ characters)
+        <input name="password" type="password" required minlength="8" autocomplete="new-password">
+      </label>
+      <p class="case-note">Sign-in is case sensitive — remember your email/DJ name and password exactly as typed here.</p>
+      <div class="form-err"></div>
+      <button class="gold-btn" type="submit">Create Account</button>
+    </form>
+  </div>
+</div>
+
+<div id="toast" class="hidden"></div>
+<script src="/app.js"></script>
+</body>
+</html>

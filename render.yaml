@@ -1,0 +1,12 @@
+# Render free-tier blueprint — $0. Deploy: Render dashboard → New → Blueprint,
+# or create a Web Service by hand with the same settings (see README DEPLOY).
+services:
+  - type: web
+    name: mad-dope-record-pool
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production

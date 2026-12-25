@@ -1,0 +1,1 @@
+{"dependencies":{"express":"^4.19.2","multer":"^1.4.5-lts.1"},"description":"MAD DOPE RECORD POOL — standalone DJ record pool (Drive-backed catalog, member accounts, member uploads)","engines":{"node":">=18"},"main":"server.js","name":"mad-dope-record-pool","private":true,"scripts":{"seed":"node scripts/seed.js","start":"node server.js"},"version":"1.0.0"}
