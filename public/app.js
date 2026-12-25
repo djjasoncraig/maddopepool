@@ -190,8 +190,24 @@ function metaLine(t) {
   bits.push(fmtTime(t.duration_sec));
   return bits.join(' · ');
 }
+/* Whose edit/remix is it — with their Instagram @ linked when we have it
+   (Jason, Dec 25: "@itsdjsms Edit"). */
+function editorCreditHtml(t) {
+  if (!t.editor) return '';
+  let kind = t.editor_kind || '';
+  const credit = t.editor_ig
+    ? `<a class="editor-ig" href="https://instagram.com/${esc(t.editor_ig)}" target="_blank" rel="noopener">@${esc(t.editor_ig)}</a>`
+    : esc(t.editor);
+  return `${credit}${kind ? ' ' + esc(kind) : ''}`;
+}
 function versionLabel(t) {
-  return [t.version, t.clean_dirty].filter(Boolean).join(' · ') || 'Original';
+  const cd = t.clean_dirty ? ` · ${esc(t.clean_dirty)}` : '';
+  if (t.editor) {
+    const kind = t.editor_kind || '';
+    const introSuffix = t.version === 'Intro' && !/intro/i.test(kind) ? ' · Intro' : '';
+    return `${editorCreditHtml(t)}${cd}${introSuffix}`;
+  }
+  return `${esc(t.version || 'Original')}${cd}`;
 }
 function playBtn(t, cls) {
   return `<button class="${cls}" data-play="${esc(t.id)}" aria-label="Play">▶</button>`;
@@ -202,15 +218,16 @@ function dlBtn(t) {
 }
 function trackRow(g) {
   const p = g.primary;
-  const credit = p.source === 'upload' && p.uploaded_by
-    ? `<div class="t-credit">Uploaded by ${esc(p.uploaded_by)}</div>` : '';
   const multi = g.versions.length > 1;
+  const credit = p.source === 'upload' && p.uploaded_by
+    ? `<div class="t-credit">Uploaded by ${esc(p.uploaded_by)}</div>`
+    : (!multi && p.editor ? `<div class="t-credit">${editorCreditHtml(p)}</div>` : '');
   const versionsHtml = multi ? `
     <div class="versions hidden" id="v-${CSS.escape(g.key)}">
       ${g.versions.map(v => `
         <div class="version-row">
           ${playBtn(v, 'v-play')}
-          <span class="v-label">${esc(versionLabel(v))}</span>
+          <span class="v-label">${versionLabel(v)}</span>
           <span class="v-meta">${metaLine(v)}</span>
           ${dlBtn(v)}
         </div>`).join('')}
