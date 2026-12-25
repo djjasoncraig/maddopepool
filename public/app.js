@@ -583,6 +583,7 @@ async function renderProfile() {
     <div class="profile-card">
       <h3>Add Music — your uploads go live in the pool for everyone, credited to you</h3>
       <div id="dropzone" class="dropzone">Drag &amp; drop MP3s here, or tap to choose files</div>
+      ${USER.email === 'iamjasoncraig@gmail.com' ? '<p class="up-drive"><a href="/api/drive/connect">Connect Google Drive</a> — one-time setup so uploads from this site land in the pool\'s Drive folder.</p>' : ''}
       <input id="dz-input" type="file" accept=".mp3,audio/mpeg" multiple class="hidden">
     </div>
     <div class="profile-card">
