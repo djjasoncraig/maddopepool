@@ -147,6 +147,9 @@ function renderSidebar() {
     el.innerHTML = values.map(v =>
       `<button class="nav-item ${VIEW.type === type && VIEW.value === (type === 'region' ? v : v.toLowerCase()) ? 'active' : ''}" data-type="${type}" data-value="${esc(v)}">${esc(v)}</button>`).join('');
   };
+  $$('#side-nav .nav-item[data-view]').forEach(b =>
+    b.classList.toggle('active', VIEW.type === b.dataset.view ||
+      (b.dataset.view === 'editors' && VIEW.type === 'editor')));
   fill($('#nav-genres'), mainGenreList(), 'genre');
   fill($('#nav-subgenres'), distinct('subgenre'), 'subgenre');
   // Regions, with North America opening into its areas (dropdown).
@@ -160,8 +163,6 @@ function renderSidebar() {
     }
     return html;
   }).join('');
-  $$('#side-nav .nav-item[data-view]').forEach(b =>
-    b.classList.toggle('active', VIEW.type === b.dataset.view));
   const lu = META.lastUpdated ? new Date(META.lastUpdated) : null;
   $('#last-updated').textContent = lu ? `Last updated ${lu.toLocaleDateString()} · ${lu.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '';
   renderAccount();
@@ -179,6 +180,59 @@ function renderAccount() {
     box.innerHTML = `<button class="gold-btn" id="acct-signin">Sign In / Sign Up</button>`;
     $('#acct-signin').onclick = () => openAuth('signin');
   }
+}
+
+/* ---------------- editors (DJcity-style remixer pages) ---------------- */
+function editorSlug(name) {
+  return (name || '').toLowerCase().replace(/&/g, 'and').replace(/['’]/g, '')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
+function editorsIndex() {
+  const map = new Map();
+  for (const t of TRACKS) {
+    if (!t.editor) continue;
+    if (!map.has(t.editor)) map.set(t.editor, { name: t.editor, ig: t.editor_ig || '' });
+    else if (t.editor_ig && !map.get(t.editor).ig) map.get(t.editor).ig = t.editor_ig;
+  }
+  return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+function avatarHtml(name, cls) {
+  const initials = name.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+  return `<span class="ed-avatar ${cls || ''}"><span class="ed-initials">${esc(initials)}</span><img src="avatar-${editorSlug(name)}.jpg" alt="" loading="lazy" onerror="this.remove()"></span>`;
+}
+function editorNameHtml(ed) {
+  return ed.ig
+    ? `<a class="editor-ig" href="https://instagram.com/${esc(ed.ig)}" target="_blank" rel="noopener">${esc(ed.name)}</a>`
+    : esc(ed.name);
+}
+function renderEditorsList() {
+  const eds = editorsIndex();
+  $('#editors-view').innerHTML = `<div class="editors-grid">${eds.map(ed => `
+    <div class="editor-card" data-editor="${esc(ed.name)}">
+      ${avatarHtml(ed.name, 'ed-lg')}
+      <div class="ed-name">${editorNameHtml(ed)}</div>
+      ${ed.ig ? `<div class="ed-ig">@${esc(ed.ig)}</div>` : ''}
+    </div>`).join('')}</div>`;
+}
+function renderEditorProfile(name) {
+  const ed = editorsIndex().find(e => e.name === name) || { name, ig: '' };
+  const mine = TRACKS.filter(t => t.editor === name)
+    .sort((a, b) => (b.created_time || '').localeCompare(a.created_time || '') ||
+      (a.title || '').localeCompare(b.title || ''));
+  const groups = mine.map(t => ({
+    key: 'ed-' + t.id, title: coreTitle(t.title), artist: t.artist,
+    primary: t, versions: [t], created: t.created_time
+  }));
+  $('#editors-view').innerHTML = `
+    <button class="ghost-btn" data-back-editors>← All Editors</button>
+    <div class="editor-head">
+      ${avatarHtml(name, 'ed-xl')}
+      <div>
+        <h2 class="editor-name">${editorNameHtml(ed)}</h2>
+        ${ed.ig ? `<a class="editor-ig ed-handle" href="https://instagram.com/${esc(ed.ig)}" target="_blank" rel="noopener">@${esc(ed.ig)}</a>` : ''}
+      </div>
+    </div>
+    <div class="editor-tracks">${groups.map(trackRow).join('')}</div>`;
 }
 
 /* ---------------- track rendering ---------------- */
@@ -252,10 +306,13 @@ function trackRow(g) {
 }
 function renderMain() {
   const isProfile = VIEW.type === 'profile';
+  const isEditors = VIEW.type === 'editors';
+  const isEditor = VIEW.type === 'editor';
   $('#profile-view').classList.toggle('hidden', !isProfile);
-  $('#track-list').classList.toggle('hidden', isProfile);
+  $('#editors-view').classList.toggle('hidden', !(isEditors || isEditor));
+  $('#track-list').classList.toggle('hidden', isProfile || isEditors || isEditor);
   const libHead = $('#lib-head');
-  if (libHead) libHead.classList.toggle('hidden', isProfile);
+  if (libHead) libHead.classList.toggle('hidden', isProfile || isEditors || isEditor);
   $('#home-sections').classList.toggle('hidden', isProfile);
   $('#genre-tiles').classList.toggle('hidden', isProfile);
   if (isProfile) { renderProfile(); return; }
@@ -265,6 +322,19 @@ function renderMain() {
   const throwTile = `<button class="tile ${VIEW.type === 'throwbacks' ? 'active' : ''}" data-type="throwbacks">Throwbacks</button>`;
   $('#genre-tiles').innerHTML = allTile + mainGenreList()
     .map(g => `<button class="tile ${VIEW.type === 'genre' && VIEW.value === g.toLowerCase() ? 'active' : ''}" data-type="genre" data-value="${esc(g)}">${esc(g)}</button>`).join('') + throwTile;
+
+  if (isEditors || isEditor) {
+    $('#home-sections').classList.add('hidden');
+    if (isEditors) {
+      $('#view-title').textContent = 'Editors';
+      $('#view-title').classList.remove('hidden');
+      renderEditorsList();
+    } else {
+      $('#view-title').classList.add('hidden');
+      renderEditorProfile(VIEW.value);
+    }
+    return;
+  }
 
   const searching = QUERY.length > 0;
   const isHome = VIEW.type === 'all' && !searching;
@@ -381,6 +451,12 @@ document.addEventListener('click', e => {
     }
     return;
   }
+  const bk = e.target.closest('[data-back-editors]');
+  if (bk) { setView('editors'); return; }
+  const edCard = e.target.closest('[data-editor]');
+  if (edCard && !e.target.closest('a')) { setView('editor', edCard.dataset.editor); return; }
+  const tg = e.target.closest('[data-navtoggle]');
+  if (tg) { toggleNavSection(tg); return; }
   const nav = e.target.closest('[data-type]');
   if (nav) {
     if (nav.dataset.type === 'all') { setView('all'); return; }
@@ -396,8 +472,31 @@ document.addEventListener('click', e => {
 let searchTimer = null;
 $('#search').addEventListener('input', e => {
   clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => { QUERY = e.target.value.trim(); renderMain(); }, 120);
+  searchTimer = setTimeout(() => {
+    if (VIEW.type === 'editors' || VIEW.type === 'editor') { VIEW = { type: 'all', value: '' }; renderSidebar(); }
+    QUERY = e.target.value.trim(); renderMain();
+  }, 120);
 });
+/* Sidebar dropdown sections (Genres / Subgenres / Regions) */
+function toggleNavSection(btn) {
+  const body = document.getElementById(btn.dataset.navtoggle);
+  if (!body) return;
+  const closed = body.classList.toggle('hidden');
+  btn.classList.toggle('collapsed', closed);
+  try {
+    const saved = JSON.parse(localStorage.getItem('mdrp-nav') || '{}');
+    saved[btn.dataset.navtoggle] = !closed;
+    localStorage.setItem('mdrp-nav', JSON.stringify(saved));
+  } catch (err) {}
+}
+try {
+  const savedNav = JSON.parse(localStorage.getItem('mdrp-nav') || '{}');
+  for (const [id, open] of Object.entries(savedNav)) {
+    const body = document.getElementById(id);
+    const btn = document.querySelector(`[data-navtoggle="${id}"]`);
+    if (body && btn && !open) { body.classList.add('hidden'); btn.classList.add('collapsed'); }
+  }
+} catch (err) {}
 $('#sync-btn').onclick = async () => {
   toast('Syncing the library from Drive…', 60000);
   try {
