@@ -604,7 +604,7 @@ async function renderProfile() {
     <div class="profile-card">
       <h3>Your DJ Name</h3>
       <form id="djname-form">
-        <label>DJ name (your username — sign-in is case sensitive)
+        <label>DJ name (your username — you can also sign in with it)
           <input name="username" value="${esc(USER.username || '')}" placeholder="e.g. DJ Jason Craig">
         </label>
         <button class="gold-btn" type="submit">Save DJ Name</button>
