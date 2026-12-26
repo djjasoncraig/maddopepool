@@ -821,6 +821,10 @@ async function loadCatalog() {
   META = j.meta || {};
   if (j.user) USER = j.user;
   renderSidebar();
+  const songRoute = location.hash.match(/^#song\/(.+)$/);
+  if (songRoute) {
+    VIEW = { type: 'song', value: decodeURIComponent(songRoute[1]) };
+  }
   renderMain();
   syncPlayIcons();
 }
