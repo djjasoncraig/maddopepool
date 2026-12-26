@@ -312,13 +312,17 @@ function renderMain() {
   const isProfile = VIEW.type === 'profile';
   const isEditors = VIEW.type === 'editors';
   const isEditor = VIEW.type === 'editor';
+  const isSong = VIEW.type === 'song';
+  $('#song-view').classList.toggle('hidden', !isSong);
   $('#profile-view').classList.toggle('hidden', !isProfile);
   $('#editors-view').classList.toggle('hidden', !(isEditors || isEditor));
-  $('#track-list').classList.toggle('hidden', isProfile || isEditors || isEditor);
+  $('#track-list').classList.toggle('hidden', isProfile || isEditors || isEditor || isSong);
   const libHead = $('#lib-head');
-  if (libHead) libHead.classList.toggle('hidden', isProfile || isEditors || isEditor);
-  $('#home-sections').classList.toggle('hidden', isProfile);
-  $('#genre-tiles').classList.toggle('hidden', isProfile);
+  if (libHead) libHead.classList.toggle('hidden', isProfile || isEditors || isEditor || isSong);
+  $('#home-sections').classList.toggle('hidden', isProfile || isSong);
+  $('#sticky-top').classList.toggle('hidden', isSong);
+  $('#genre-tiles').classList.toggle('hidden', isProfile || isSong);
+  if (isSong) { renderSongPage(VIEW.value); return; }
   if (isProfile) { renderProfile(); return; }
 
   // Genre bar stays at the top in every view: All first, Throwbacks last.
@@ -368,6 +372,41 @@ function setView(type, value = '') {
   closeSidebarMobile();
   window.scrollTo({ top: 0 });
 }
+function songGroupForTrack(id) {
+  return groupTracks(TRACKS).find(g => g.versions.some(v => String(v.id) === String(id))) || null;
+}
+function openSongPage(id, push = true) {
+  const group = songGroupForTrack(id);
+  if (!group) return;
+  const routeId = group.primary.id;
+  if (push) history.pushState({ song: String(routeId) }, '', '#song/' + encodeURIComponent(routeId));
+  VIEW = { type: 'song', value: String(routeId) };
+  renderMain();
+  closeSidebarMobile();
+  window.scrollTo({ top: 0 });
+}
+function renderSongPage(id) {
+  const group = songGroupForTrack(id);
+  const root = $('#song-view');
+  if (!group) {
+    root.innerHTML = '<div class="empty">This song could not be found in the library.</div><button class="small-btn" data-song-back>← Back to tracks</button>';
+    return;
+  }
+  root.innerHTML = [
+    '<button class="small-btn song-back" data-song-back>← Back to tracks</button>',
+    '<div class="song-detail-head"><div class="song-kicker">MAD DOPE RECORD POOL · SONG PAGE</div>',
+    '<h2>' + esc(group.title) + '</h2><div class="song-artist">' + esc(group.artist || '') + '</div>',
+    '<div class="song-count">' + group.versions.length + ' ' + (group.versions.length === 1 ? 'version' : 'versions') + ' available</div></div>',
+    '<h3 class="song-versions-title">AVAILABLE VERSIONS</h3><div class="song-version-list">',
+    group.versions.map(v => '<div class="song-version" data-track-id="' + esc(v.id) + '">' +
+      playBtn(v, 'v-play') + '<div class="song-version-info"><div class="song-version-name">' +
+      esc(v.version || 'Original') + (v.clean_dirty ? ' · ' + esc(v.clean_dirty) : '') +
+      '</div><div class="song-version-meta">' + metaLine(v) + (v.editor ? ' · Edited by ' + esc(v.editor) : '') +
+      '</div></div>' + (USER ? '<a class="dl-btn" href="' + esc(downloadUrl(v)) + '" download title="Download version">⬇</a>' :
+      '<span class="member-note">Member download</span>') + '</div>').join(''),
+    '</div>'
+  ].join('');
+}
 
 /* ---------------- player ---------------- */
 let NOW = null;
@@ -393,7 +432,7 @@ function updatePlayerLinks(t) {
   ['p-title','slim-title'].forEach(id => {
     const el = $('#' + id);
     el.textContent = id === 'slim-title' ? `${title} — ${artist}` : title;
-    el.href = '#';
+    el.href = '#song/' + encodeURIComponent(t.id);
     el.dataset.playingLink = t.id;
   });
 }
@@ -496,12 +535,24 @@ document.addEventListener('click', e => {
   const link = e.target.closest('[data-playing-link]');
   if (link) {
     e.preventDefault();
-    jumpToPlayingTrack(link.dataset.playingLink);
+    openSongPage(link.dataset.playingLink);
   }
+});
+window.addEventListener('popstate', () => {
+  const match = location.hash.match(/^#song\/(.+)$/);
+  if (match) openSongPage(decodeURIComponent(match[1]), false);
+  else { VIEW = { type: 'all', value: '' }; renderMain(); }
 });
 
 /* ---------------- events: nav, search, tiles ---------------- */
 document.addEventListener('click', e => {
+  const backSong = e.target.closest('[data-song-back]');
+  if (backSong) {
+    history.pushState({}, '', location.pathname + location.search);
+    VIEW = { type: 'all', value: '' };
+    renderSidebar(); renderMain(); window.scrollTo({ top: 0 });
+    return;
+  }
   const play = e.target.closest('[data-play]');
   if (play) { e.stopPropagation(); playTrack(play.dataset.play); return; }
   const vb = e.target.closest('[data-versions]');
