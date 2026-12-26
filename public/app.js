@@ -170,6 +170,11 @@ function renderSidebar() {
 }
 function renderAccount() {
   const box = $('#account-box');
+  const topAccount = $('#top-account');
+  if (topAccount) {
+    topAccount.textContent = USER ? 'My Account' : 'Sign In / Sign Up';
+    topAccount.onclick = () => USER ? setView('profile') : openAuth('signin');
+  }
   if (USER) {
     box.innerHTML = `
       <div class="acct-name">Signed in as <b>${esc(USER.username || USER.email)}</b></div>
