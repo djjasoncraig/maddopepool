@@ -8,6 +8,8 @@ let META = {};
 let USER = null;
 let VIEW = { type: 'all', value: '' };
 let QUERY = '';
+let PAGE_SIZE = 50;
+let PAGE = 1;
 
 const audio = $('#audio');
 
@@ -359,12 +361,31 @@ function renderMain() {
       `Search: “${QUERY}”`;
   }
   const groups = groupTracks(viewTracks());
-  $('#track-list').innerHTML = groups.length
-    ? groups.map(trackRow).join('')
+  const pageCount = Math.max(1, Math.ceil(groups.length / PAGE_SIZE));
+  PAGE = Math.min(PAGE, pageCount);
+  const start = (PAGE - 1) * PAGE_SIZE;
+  const visibleGroups = groups.slice(start, start + PAGE_SIZE);
+  $('#track-list').innerHTML = visibleGroups.length
+    ? visibleGroups.map(trackRow).join('')
     : '<div class="empty">No tracks match. Try another search.</div>';
+  const pager = $('#catalog-pagination');
+  if (pager) {
+    pager.innerHTML = groups.length ? `
+      <div class="page-size">
+        <span>SONGS PER VIEW</span>
+        ${[25,50,100,200].map(n => `<button class="page-size-btn ${PAGE_SIZE === n ? 'active' : ''}" data-page-size="${n}" aria-pressed="${PAGE_SIZE === n}">${n}</button>`).join('<span class="page-divider">|</span>')}
+      </div>
+      <div class="page-nav">
+        <span class="page-count">Showing ${start + 1}–${Math.min(start + PAGE_SIZE, groups.length)} of ${groups.length}</span>
+        <button class="small-btn" data-page-step="-1" ${PAGE <= 1 ? 'disabled' : ''}>← Previous</button>
+        <span class="page-number">Page ${PAGE} of ${pageCount}</span>
+        <button class="small-btn" data-page-step="1" ${PAGE >= pageCount ? 'disabled' : ''}>Next →</button>
+      </div>` : '';
+  }
 }
 
 function setView(type, value = '') {
+  PAGE = 1;
   VIEW = { type, value };
   if (type !== 'profile') $('#profile-view').classList.add('hidden');
   renderSidebar();
@@ -546,6 +567,10 @@ window.addEventListener('popstate', () => {
 
 /* ---------------- events: nav, search, tiles ---------------- */
 document.addEventListener('click', e => {
+  const pageSize = e.target.closest('[data-page-size]');
+  if (pageSize) { PAGE_SIZE = Number(pageSize.dataset.pageSize); PAGE = 1; renderMain(); return; }
+  const pageStep = e.target.closest('[data-page-step]');
+  if (pageStep) { PAGE = Math.max(1, PAGE + Number(pageStep.dataset.pageStep)); renderMain(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
   const backSong = e.target.closest('[data-song-back]');
   if (backSong) {
     history.pushState({}, '', location.pathname + location.search);
@@ -591,6 +616,7 @@ $('#search').addEventListener('input', e => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(() => {
     if (VIEW.type === 'editors' || VIEW.type === 'editor' || VIEW.type === 'uploader') { VIEW = { type: 'all', value: '' }; renderSidebar(); }
+    PAGE = 1;
     QUERY = e.target.value.trim(); renderMain();
   }, 120);
 });
