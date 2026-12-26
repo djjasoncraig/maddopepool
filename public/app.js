@@ -8,6 +8,8 @@ let META = {};
 let USER = null;
 let VIEW = { type: 'all', value: '' };
 let QUERY = '';
+let PAGE_SIZE = 50;
+let PAGE = 1;
 
 const audio = $('#audio');
 
@@ -170,6 +172,11 @@ function renderSidebar() {
 }
 function renderAccount() {
   const box = $('#account-box');
+  const topAccount = $('#top-account');
+  if (topAccount) {
+    topAccount.textContent = USER ? 'My Account' : 'Sign In / Sign Up';
+    topAccount.onclick = () => USER ? setView('profile') : openAuth('signin');
+  }
   if (USER) {
     box.innerHTML = `
       <div class="acct-name">Signed in as <b>${esc(USER.username || USER.email)}</b></div>
@@ -278,7 +285,7 @@ function trackRow(g) {
   const versionsHtml = multi ? `
     <div class="versions hidden" id="v-${CSS.escape(g.key)}">
       ${g.versions.map(v => `
-        <div class="version-row">
+        <div class="version-row" data-track-id="${esc(v.id)}">
           ${playBtn(v, 'v-play')}
           <span class="v-label">${versionLabel(v)}</span>
           <span class="v-meta">${metaLine(v)}</span>
@@ -286,7 +293,7 @@ function trackRow(g) {
         </div>`).join('')}
     </div>` : '';
   return `
-  <div class="track" data-group="${esc(g.key)}">
+  <div class="track" data-group="${esc(g.key)}" data-track-id="${esc(p.id)}">
     <div class="track-main lib-grid">
       ${playBtn(p, 'play-btn')}
       <div class="c-title">
@@ -307,13 +314,17 @@ function renderMain() {
   const isProfile = VIEW.type === 'profile';
   const isEditors = VIEW.type === 'editors';
   const isEditor = VIEW.type === 'editor';
+  const isSong = VIEW.type === 'song';
+  $('#song-view').classList.toggle('hidden', !isSong);
   $('#profile-view').classList.toggle('hidden', !isProfile);
   $('#editors-view').classList.toggle('hidden', !(isEditors || isEditor));
-  $('#track-list').classList.toggle('hidden', isProfile || isEditors || isEditor);
+  $('#track-list').classList.toggle('hidden', isProfile || isEditors || isEditor || isSong);
   const libHead = $('#lib-head');
-  if (libHead) libHead.classList.toggle('hidden', isProfile || isEditors || isEditor);
-  $('#home-sections').classList.toggle('hidden', isProfile);
-  $('#genre-tiles').classList.toggle('hidden', isProfile);
+  if (libHead) libHead.classList.toggle('hidden', isProfile || isEditors || isEditor || isSong);
+  $('#home-sections').classList.toggle('hidden', isProfile || isSong);
+  $('#sticky-top').classList.toggle('hidden', isSong);
+  $('#genre-tiles').classList.toggle('hidden', isProfile || isSong);
+  if (isSong) { renderSongPage(VIEW.value); return; }
   if (isProfile) { renderProfile(); return; }
 
   // Genre bar stays at the top in every view: All first, Throwbacks last.
@@ -350,12 +361,31 @@ function renderMain() {
       `Search: “${QUERY}”`;
   }
   const groups = groupTracks(viewTracks());
-  $('#track-list').innerHTML = groups.length
-    ? groups.map(trackRow).join('')
+  const pageCount = Math.max(1, Math.ceil(groups.length / PAGE_SIZE));
+  PAGE = Math.min(PAGE, pageCount);
+  const start = (PAGE - 1) * PAGE_SIZE;
+  const visibleGroups = groups.slice(start, start + PAGE_SIZE);
+  $('#track-list').innerHTML = visibleGroups.length
+    ? visibleGroups.map(trackRow).join('')
     : '<div class="empty">No tracks match. Try another search.</div>';
+  const pager = $('#catalog-pagination');
+  if (pager) {
+    pager.innerHTML = groups.length ? `
+      <div class="page-size">
+        <span>SONGS PER VIEW</span>
+        ${[25,50,100,200].map(n => `<button class="page-size-btn ${PAGE_SIZE === n ? 'active' : ''}" data-page-size="${n}" aria-pressed="${PAGE_SIZE === n}">${n}</button>`).join('<span class="page-divider">|</span>')}
+      </div>
+      <div class="page-nav">
+        <span class="page-count">Showing ${start + 1}–${Math.min(start + PAGE_SIZE, groups.length)} of ${groups.length}</span>
+        <button class="small-btn" data-page-step="-1" ${PAGE <= 1 ? 'disabled' : ''}>← Previous</button>
+        <span class="page-number">Page ${PAGE} of ${pageCount}</span>
+        <button class="small-btn" data-page-step="1" ${PAGE >= pageCount ? 'disabled' : ''}>Next →</button>
+      </div>` : '';
+  }
 }
 
 function setView(type, value = '') {
+  PAGE = 1;
   VIEW = { type, value };
   if (type !== 'profile') $('#profile-view').classList.add('hidden');
   renderSidebar();
@@ -363,33 +393,109 @@ function setView(type, value = '') {
   closeSidebarMobile();
   window.scrollTo({ top: 0 });
 }
+function songGroupForTrack(id) {
+  return groupTracks(TRACKS).find(g => g.versions.some(v => String(v.id) === String(id))) || null;
+}
+function openSongPage(id, push = true) {
+  const group = songGroupForTrack(id);
+  if (!group) return;
+  const routeId = group.primary.id;
+  if (push) history.pushState({ song: String(routeId) }, '', '#song/' + encodeURIComponent(routeId));
+  VIEW = { type: 'song', value: String(routeId) };
+  renderMain();
+  closeSidebarMobile();
+  window.scrollTo({ top: 0 });
+}
+function renderSongPage(id) {
+  const group = songGroupForTrack(id);
+  const root = $('#song-view');
+  if (!group) {
+    root.innerHTML = '<div class="empty">This song could not be found in the library.</div><button class="small-btn" data-song-back>← Back to tracks</button>';
+    return;
+  }
+  root.innerHTML = [
+    '<button class="small-btn song-back" data-song-back>← Back to tracks</button>',
+    '<div class="song-detail-head"><div class="song-kicker">MAD DOPE RECORD POOL · SONG PAGE</div>',
+    '<h2>' + esc(group.title) + '</h2><div class="song-artist">' + esc(group.artist || '') + '</div>',
+    '<div class="song-count">' + group.versions.length + ' ' + (group.versions.length === 1 ? 'version' : 'versions') + ' available</div></div>',
+    '<h3 class="song-versions-title">AVAILABLE VERSIONS</h3><div class="song-version-list">',
+    group.versions.map(v => '<div class="song-version" data-track-id="' + esc(v.id) + '">' +
+      playBtn(v, 'v-play') + '<div class="song-version-info"><div class="song-version-name">' +
+      esc(v.version || 'Original') + (v.clean_dirty ? ' · ' + esc(v.clean_dirty) : '') +
+      '</div><div class="song-version-meta">' + metaLine(v) + (v.editor ? ' · Edited by ' + esc(v.editor) : '') +
+      '</div></div>' + (USER ? '<a class="dl-btn" href="' + esc(downloadUrl(v)) + '" download title="Download version">⬇</a>' :
+      '<span class="member-note">Member download</span>') + '</div>').join(''),
+    '</div>'
+  ].join('');
+}
 
 /* ---------------- player ---------------- */
-let NOW = null;          // track record currently loaded
-let previewStart = null; // seconds, for visitor previews
+let NOW = null;
+let previewStart = null;
+function shufflePool() {
+  const visible = viewTracks();
+  return visible.length ? visible : TRACKS;
+}
+function playRandom() {
+  const pool = shufflePool();
+  if (!pool.length) { toast('No tracks are available yet.'); return; }
+  let pick = pool[Math.floor(Math.random() * pool.length)];
+  if (pool.length > 1 && NOW) {
+    let attempts = 0;
+    while (pick.id === NOW.id && attempts++ < 12) pick = pool[Math.floor(Math.random() * pool.length)];
+  }
+  playTrack(pick.id);
+}
 function isPreview() { return !USER; }
-
+function updatePlayerLinks(t) {
+  const title = t.title || t.name || 'Untitled';
+  const artist = t.artist || '';
+  ['p-title','slim-title'].forEach(id => {
+    const el = $('#' + id);
+    el.textContent = id === 'slim-title' ? `${title} — ${artist}` : title;
+    el.href = '#song/' + encodeURIComponent(t.id);
+    el.dataset.playingLink = t.id;
+  });
+}
 function playTrack(id) {
-  const t = TRACKS.find(x => x.id === id);
+  const t = TRACKS.find(x => String(x.id) === String(id));
   if (!t) return;
-  if (NOW && NOW.id === id && !audio.paused) { audio.pause(); return; }
-  if (NOW && NOW.id === id && audio.src) { audio.play(); return; }
+  if (NOW && String(NOW.id) === String(id) && !audio.paused) { audio.pause(); return; }
+  if (NOW && String(NOW.id) === String(id) && audio.src) { audio.play().catch(() => {}); return; }
   NOW = t;
   previewStart = null;
   audio.src = streamUrl(t);
-  audio.play().catch(() => toast('Could not stream that one — try Open in Drive from the download link.'));
-  $('#p-title').textContent = t.title || t.name;
+  updatePlayerLinks(t);
   $('#p-artist').textContent = t.artist || '';
-  $('#slim-title').textContent = `${t.title || t.name} — ${t.artist || ''}`;
-  const badge = $('#p-badge');
-  badge.textContent = isPreview() ? '30 SEC PREVIEW' : 'MEMBER · FULL TRACK';
-  badge.classList.toggle('preview', isPreview());
+  $('#p-badge').textContent = isPreview() ? '30 SEC PREVIEW' : 'MEMBER · FULL TRACK';
+  $('#p-badge').classList.toggle('preview', isPreview());
   const dl = $('#p-download');
   if (USER) { dl.href = downloadUrl(t); dl.classList.remove('hidden'); }
   else dl.classList.add('hidden');
-  const player = $('#player');
-  player.classList.remove('player-hidden', 'minimized');
+  $('#player').classList.remove('minimized');
+  audio.play().catch(() => toast('Could not stream that track. Please try again.'));
   syncPlayIcons();
+}
+function jumpToPlayingTrack(id) {
+  const track = TRACKS.find(x => String(x.id) === String(id));
+  if (!track) return;
+  QUERY = '';
+  const search = $('#search');
+  if (search) search.value = '';
+  setView('all');
+  requestAnimationFrame(() => {
+    let row = document.querySelector(`[data-track-id="${CSS.escape(String(id))}"]`);
+    if (row && row.classList.contains('version-row')) {
+      const versions = row.closest('.versions');
+      if (versions) versions.classList.remove('hidden');
+    }
+    if (!row) row = document.querySelector(`[data-track-id="${CSS.escape(String(track.id))}"]`);
+    if (row) {
+      row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      row.classList.add('track-jump-highlight');
+      setTimeout(() => row.classList.remove('track-jump-highlight'), 1800);
+    }
+  });
 }
 audio.addEventListener('loadedmetadata', () => {
   $('#p-dur').textContent = fmtTime(audio.duration);
@@ -403,9 +509,9 @@ audio.addEventListener('timeupdate', () => {
     $('#p-seek').value = Math.round((audio.currentTime / audio.duration) * 1000);
     $('#p-cur').textContent = fmtTime(audio.currentTime);
   }
-  if (isPreview() && previewStart !== null && audio.currentTime > previewStart + 30) {
-    audio.pause();
-    toast('That was the 30-second preview. Members hear the full track — sign in or sign up.');
+  if (isPreview() && previewStart !== null && audio.currentTime >= previewStart + 30) {
+    previewStart = null;
+    playRandom();
   }
 });
 audio.addEventListener('seeked', () => {
@@ -416,20 +522,29 @@ audio.addEventListener('seeked', () => {
 audio.addEventListener('play', syncPlayIcons);
 audio.addEventListener('pause', syncPlayIcons);
 audio.addEventListener('ended', syncPlayIcons);
+audio.addEventListener('ended', () => playRandom());
 function syncPlayIcons() {
   const playing = !audio.paused && !audio.ended && !!NOW;
   $('#p-play').textContent = playing ? '❚❚' : '▶';
   $('#s-play').textContent = playing ? '❚❚' : '▶';
   $$('[data-play]').forEach(b => {
-    const on = NOW && b.dataset.play === NOW.id;
+    const on = NOW && b.dataset.play === String(NOW.id);
     b.textContent = on && playing ? '❚❚' : '▶';
     b.classList.toggle('playing', !!(on && playing));
     const row = b.closest('.track, .chart-row, .version-row');
     if (row) row.classList.toggle('now-playing', !!on);
   });
 }
-$('#p-play').onclick = () => { if (NOW) audio.paused ? audio.play() : audio.pause(); };
-$('#s-play').onclick = () => { if (NOW) audio.paused ? audio.play() : audio.pause(); };
+$('#p-play').onclick = () => {
+  if (!NOW) { playRandom(); return; }
+  if (audio.paused) audio.play().catch(() => {});
+  else audio.pause();
+};
+$('#s-play').onclick = () => {
+  if (!NOW) { playRandom(); return; }
+  if (audio.paused) audio.play().catch(() => {});
+  else audio.pause();
+};
 $('#p-seek').addEventListener('input', e => {
   if (isFinite(audio.duration) && audio.duration > 0) {
     audio.currentTime = (e.target.value / 1000) * audio.duration;
@@ -437,9 +552,32 @@ $('#p-seek').addEventListener('input', e => {
 });
 $('#p-min').onclick = () => $('#player').classList.add('minimized');
 $('#p-max').onclick = () => $('#player').classList.remove('minimized');
+document.addEventListener('click', e => {
+  const link = e.target.closest('[data-playing-link]');
+  if (link) {
+    e.preventDefault();
+    openSongPage(link.dataset.playingLink);
+  }
+});
+window.addEventListener('popstate', () => {
+  const match = location.hash.match(/^#song\/(.+)$/);
+  if (match) openSongPage(decodeURIComponent(match[1]), false);
+  else { VIEW = { type: 'all', value: '' }; renderMain(); }
+});
 
 /* ---------------- events: nav, search, tiles ---------------- */
 document.addEventListener('click', e => {
+  const pageSize = e.target.closest('[data-page-size]');
+  if (pageSize) { PAGE_SIZE = Number(pageSize.dataset.pageSize); PAGE = 1; renderMain(); return; }
+  const pageStep = e.target.closest('[data-page-step]');
+  if (pageStep) { PAGE = Math.max(1, PAGE + Number(pageStep.dataset.pageStep)); renderMain(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  const backSong = e.target.closest('[data-song-back]');
+  if (backSong) {
+    history.pushState({}, '', location.pathname + location.search);
+    VIEW = { type: 'all', value: '' };
+    renderSidebar(); renderMain(); window.scrollTo({ top: 0 });
+    return;
+  }
   const play = e.target.closest('[data-play]');
   if (play) { e.stopPropagation(); playTrack(play.dataset.play); return; }
   const vb = e.target.closest('[data-versions]');
@@ -478,6 +616,7 @@ $('#search').addEventListener('input', e => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(() => {
     if (VIEW.type === 'editors' || VIEW.type === 'editor' || VIEW.type === 'uploader') { VIEW = { type: 'all', value: '' }; renderSidebar(); }
+    PAGE = 1;
     QUERY = e.target.value.trim(); renderMain();
   }, 120);
 });
@@ -708,6 +847,10 @@ async function loadCatalog() {
   META = j.meta || {};
   if (j.user) USER = j.user;
   renderSidebar();
+  const songRoute = location.hash.match(/^#song\/(.+)$/);
+  if (songRoute) {
+    VIEW = { type: 'song', value: decodeURIComponent(songRoute[1]) };
+  }
   renderMain();
   syncPlayIcons();
 }

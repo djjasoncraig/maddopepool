@@ -47,6 +47,7 @@
     <header id="topbar">
       <button id="menu-btn" aria-label="Menu">☰</button>
       <h1>WELCOME TO THE <span class="gold">MAD DOPE RECORD POOL</span></h1>
+      <button id="top-account" class="gold-btn top-account">Sign In / Sign Up</button>
       <button id="theme-toggle" aria-label="Day / night mode">☀</button>
     </header>
 
@@ -74,33 +75,35 @@
       <span></span>
     </div>
     <div id="track-list"></div>
+    <div id="catalog-pagination"></div>
     <div id="editors-view" class="hidden"></div>
     <div id="profile-view" class="hidden"></div>
+    <section id="song-view" class="hidden"></section>
   </main>
 </div>
 
 <!-- ===== Player (hidden until first play) ===== -->
-<div id="player" class="player-hidden">
+<div id="player">
   <div class="player-main">
     <button id="p-play" class="p-play" aria-label="Play or pause">▶</button>
     <div class="p-info">
-      <div id="p-title" class="p-title">—</div>
-      <div id="p-artist" class="p-artist">—</div>
+      <a id="p-title" class="p-title" href="#">Press play for random music</a>
+      <div id="p-artist" class="p-artist">MAD DOPE RECORD POOL</div>
     </div>
     <div class="p-progress">
       <span id="p-cur">0:00</span>
-      <input id="p-seek" type="range" min="0" max="1000" value="0">
+      <input id="p-seek" type="range" min="0" max="1000" value="0" aria-label="Seek">
       <span id="p-dur">0:00</span>
     </div>
-    <span id="p-badge" class="p-badge"></span>
-    <a id="p-download" class="p-download hidden" download>⬇</a>
+    <span id="p-badge" class="p-badge">READY TO PLAY</span>
+    <a id="p-download" class="p-download hidden" download title="Download">⬇</a>
     <button id="p-min" class="p-min" aria-label="Minimize player">⌄</button>
   </div>
-  <div class="player-slim hidden">
+  <div class="player-slim">
     <span class="slim-disc">●</span>
-    <span id="slim-title" class="slim-title">—</span>
+    <a id="slim-title" class="slim-title" href="#" data-playing-link="">Press play for random music</a>
     <button id="s-play" class="s-play" aria-label="Play or pause">▶</button>
-    <button id="p-max" class="p-max" aria-label="Show player">⌃</button>
+    <button id="p-max" class="p-max" aria-label="Expand player">⌃</button>
   </div>
 </div>
 <audio id="audio" preload="none"></audio>
