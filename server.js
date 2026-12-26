@@ -63,8 +63,9 @@ function sessionToken(req) {
   return null;
 }
 function setSessionCookie(res, token) {
+  // 10 years — once a member signs up on a device, they stay signed in.
   res.setHeader('Set-Cookie',
-    `mdrp_session=${encodeURIComponent(token)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${30 * 24 * 3600}`);
+    `mdrp_session=${encodeURIComponent(token)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${10 * 365 * 24 * 3600}`);
 }
 function clearSessionCookie(res) {
   res.setHeader('Set-Cookie', 'mdrp_session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0');
@@ -272,7 +273,7 @@ app.post('/api/signup', (req, res) => {
   if (!password || password.length < 8) return res.status(400).json({ error: 'Password must be at least 8 characters.' });
   const { user, error } = auth.createUser({ email, password, username });
   if (error) return res.status(400).json({ error });
-  const token = auth.createSession(user.id);
+  const token = auth.createSession(user);
   setSessionCookie(res, token);
   res.json({ user: auth.publicUser(user) });
 });
@@ -280,11 +281,18 @@ app.post('/api/signup', (req, res) => {
 app.post('/api/signin', (req, res) => {
   const { identifier, password } = req.body || {};
   if (!identifier || !password) return res.status(400).json({ error: 'Enter your email or DJ name and your password.' });
-  const user = auth.findByIdentifier(identifier); // case sensitive, exact match
-  if (!user || !auth.verifyPassword(password, user.pass)) {
-    return res.status(401).json({ error: 'No match. Sign-in is case sensitive — check the exact email/DJ name and password.' });
+  const user = auth.findByIdentifier(identifier); // identifier match ignores case; password does not
+  if (!user) {
+    return res.status(401).json({ error: 'No account with that email or DJ name — check the spelling, or sign up.' });
   }
-  const token = auth.createSession(user.id);
+  if (!user.pass) {
+    // Restored account (store wiped by a redeploy): the password they type
+    // now becomes the account password and signs them in.
+    auth.setPassword(user.id, password);
+  } else if (!auth.verifyPassword(password, user.pass)) {
+    return res.status(401).json({ error: 'That password doesn\'t match — passwords are case sensitive.' });
+  }
+  const token = auth.createSession(user);
   setSessionCookie(res, token);
   res.json({ user: auth.publicUser(user) });
 });
