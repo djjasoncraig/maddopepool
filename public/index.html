@@ -47,7 +47,6 @@
     <header id="topbar">
       <button id="menu-btn" aria-label="Menu">☰</button>
       <h1>WELCOME TO THE <span class="gold">MAD DOPE RECORD POOL</span></h1>
-      <button id="top-account" class="gold-btn top-account">Sign In / Sign Up</button>
       <button id="theme-toggle" aria-label="Day / night mode">☀</button>
     </header>
 
@@ -57,6 +56,7 @@
       </div>
 
       <div id="genre-tiles" class="tiles"></div>
+      <button id="shuffle-btn" class="shuffle-btn" title="Play random songs back to back — Mad Dope Radio">🔀 Shuffle Play</button>
     </div>
 
     <section id="home-sections">
@@ -75,35 +75,34 @@
       <span></span>
     </div>
     <div id="track-list"></div>
-    <div id="catalog-pagination"></div>
     <div id="editors-view" class="hidden"></div>
     <div id="profile-view" class="hidden"></div>
-    <section id="song-view" class="hidden"></section>
   </main>
 </div>
 
 <!-- ===== Player (hidden until first play) ===== -->
-<div id="player">
+<div id="player" class="player-hidden">
   <div class="player-main">
     <button id="p-play" class="p-play" aria-label="Play or pause">▶</button>
+    <button id="p-shuffle" class="p-shuffle" aria-label="Shuffle mode" title="Shuffle — keep playing random songs">🔀</button>
     <div class="p-info">
-      <a id="p-title" class="p-title" href="#">Press play for random music</a>
-      <div id="p-artist" class="p-artist">MAD DOPE RECORD POOL</div>
+      <div id="p-title" class="p-title">—</div>
+      <div id="p-artist" class="p-artist">—</div>
     </div>
     <div class="p-progress">
       <span id="p-cur">0:00</span>
-      <input id="p-seek" type="range" min="0" max="1000" value="0" aria-label="Seek">
+      <input id="p-seek" type="range" min="0" max="1000" value="0">
       <span id="p-dur">0:00</span>
     </div>
-    <span id="p-badge" class="p-badge">READY TO PLAY</span>
-    <a id="p-download" class="p-download hidden" download title="Download">⬇</a>
+    <span id="p-badge" class="p-badge"></span>
+    <a id="p-download" class="p-download hidden" download>⬇</a>
     <button id="p-min" class="p-min" aria-label="Minimize player">⌄</button>
   </div>
-  <div class="player-slim">
+  <div class="player-slim hidden">
     <span class="slim-disc">●</span>
-    <a id="slim-title" class="slim-title" href="#" data-playing-link="">Press play for random music</a>
+    <span id="slim-title" class="slim-title">—</span>
     <button id="s-play" class="s-play" aria-label="Play or pause">▶</button>
-    <button id="p-max" class="p-max" aria-label="Expand player">⌃</button>
+    <button id="p-max" class="p-max" aria-label="Show player">⌃</button>
   </div>
 </div>
 <audio id="audio" preload="none"></audio>
