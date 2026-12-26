@@ -278,7 +278,7 @@ function trackRow(g) {
   const versionsHtml = multi ? `
     <div class="versions hidden" id="v-${CSS.escape(g.key)}">
       ${g.versions.map(v => `
-        <div class="version-row">
+        <div class="version-row" data-track-id="${esc(v.id)}">
           ${playBtn(v, 'v-play')}
           <span class="v-label">${versionLabel(v)}</span>
           <span class="v-meta">${metaLine(v)}</span>
@@ -286,7 +286,7 @@ function trackRow(g) {
         </div>`).join('')}
     </div>` : '';
   return `
-  <div class="track" data-group="${esc(g.key)}">
+  <div class="track" data-group="${esc(g.key)}" data-track-id="${esc(p.id)}">
     <div class="track-main lib-grid">
       ${playBtn(p, 'play-btn')}
       <div class="c-title">
@@ -365,51 +365,72 @@ function setView(type, value = '') {
 }
 
 /* ---------------- player ---------------- */
-let NOW = null;          // track record currently loaded
-let previewStart = null; // seconds, for visitor previews
-let SHUFFLE = false;     // radio mode: random songs back to back (Jason, Dec 25)
+let NOW = null;
+let previewStart = null;
 function shufflePool() {
-  const v = viewTracks();
-  return v.length ? v : TRACKS;
+  const visible = viewTracks();
+  return visible.length ? visible : TRACKS;
 }
 function playRandom() {
   const pool = shufflePool();
-  if (!pool.length) return;
+  if (!pool.length) { toast('No tracks are available yet.'); return; }
   let pick = pool[Math.floor(Math.random() * pool.length)];
   if (pool.length > 1 && NOW) {
-    let guard = 0;
-    while (pick.id === NOW.id && guard++ < 8) pick = pool[Math.floor(Math.random() * pool.length)];
+    let attempts = 0;
+    while (pick.id === NOW.id && attempts++ < 12) pick = pool[Math.floor(Math.random() * pool.length)];
   }
   playTrack(pick.id);
 }
-function setShuffle(on) {
-  SHUFFLE = !!on;
-  const b = $('#shuffle-btn'); if (b) b.classList.toggle('on', SHUFFLE);
-  const p = $('#p-shuffle'); if (p) p.classList.toggle('on', SHUFFLE);
-}
 function isPreview() { return !USER; }
-
+function updatePlayerLinks(t) {
+  const title = t.title || t.name || 'Untitled';
+  const artist = t.artist || '';
+  ['p-title','slim-title'].forEach(id => {
+    const el = $('#' + id);
+    el.textContent = id === 'slim-title' ? `${title} — ${artist}` : title;
+    el.href = '#';
+    el.dataset.playingLink = t.id;
+  });
+}
 function playTrack(id) {
-  const t = TRACKS.find(x => x.id === id);
+  const t = TRACKS.find(x => String(x.id) === String(id));
   if (!t) return;
-  if (NOW && NOW.id === id && !audio.paused) { audio.pause(); return; }
-  if (NOW && NOW.id === id && audio.src) { audio.play(); return; }
+  if (NOW && String(NOW.id) === String(id) && !audio.paused) { audio.pause(); return; }
+  if (NOW && String(NOW.id) === String(id) && audio.src) { audio.play().catch(() => {}); return; }
   NOW = t;
   previewStart = null;
   audio.src = streamUrl(t);
-  audio.play().catch(() => toast('Could not stream that one — try Open in Drive from the download link.'));
-  $('#p-title').textContent = t.title || t.name;
+  updatePlayerLinks(t);
   $('#p-artist').textContent = t.artist || '';
-  $('#slim-title').textContent = `${t.title || t.name} — ${t.artist || ''}`;
-  const badge = $('#p-badge');
-  badge.textContent = isPreview() ? '30 SEC PREVIEW' : 'MEMBER · FULL TRACK';
-  badge.classList.toggle('preview', isPreview());
+  $('#p-badge').textContent = isPreview() ? '30 SEC PREVIEW' : 'MEMBER · FULL TRACK';
+  $('#p-badge').classList.toggle('preview', isPreview());
   const dl = $('#p-download');
   if (USER) { dl.href = downloadUrl(t); dl.classList.remove('hidden'); }
   else dl.classList.add('hidden');
-  const player = $('#player');
-  player.classList.remove('player-hidden', 'minimized');
+  $('#player').classList.remove('minimized');
+  audio.play().catch(() => toast('Could not stream that track. Please try again.'));
   syncPlayIcons();
+}
+function jumpToPlayingTrack(id) {
+  const track = TRACKS.find(x => String(x.id) === String(id));
+  if (!track) return;
+  QUERY = '';
+  const search = $('#search');
+  if (search) search.value = '';
+  setView('all');
+  requestAnimationFrame(() => {
+    let row = document.querySelector(`[data-track-id="${CSS.escape(String(id))}"]`);
+    if (row && row.classList.contains('version-row')) {
+      const versions = row.closest('.versions');
+      if (versions) versions.classList.remove('hidden');
+    }
+    if (!row) row = document.querySelector(`[data-track-id="${CSS.escape(String(track.id))}"]`);
+    if (row) {
+      row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      row.classList.add('track-jump-highlight');
+      setTimeout(() => row.classList.remove('track-jump-highlight'), 1800);
+    }
+  });
 }
 audio.addEventListener('loadedmetadata', () => {
   $('#p-dur').textContent = fmtTime(audio.duration);
@@ -423,10 +444,9 @@ audio.addEventListener('timeupdate', () => {
     $('#p-seek').value = Math.round((audio.currentTime / audio.duration) * 1000);
     $('#p-cur').textContent = fmtTime(audio.currentTime);
   }
-  if (isPreview() && previewStart !== null && audio.currentTime > previewStart + 30) {
-    if (SHUFFLE) { previewStart = null; playRandom(); return; }
-    audio.pause();
-    toast('That was the 30-second preview. Members hear the full track — sign in or sign up.');
+  if (isPreview() && previewStart !== null && audio.currentTime >= previewStart + 30) {
+    previewStart = null;
+    playRandom();
   }
 });
 audio.addEventListener('seeked', () => {
@@ -437,26 +457,29 @@ audio.addEventListener('seeked', () => {
 audio.addEventListener('play', syncPlayIcons);
 audio.addEventListener('pause', syncPlayIcons);
 audio.addEventListener('ended', syncPlayIcons);
-audio.addEventListener('ended', () => { if (SHUFFLE) playRandom(); });
-$('#shuffle-btn').onclick = () => {
-  if (!USER) { toast('Shuffle Play is for members — sign in or sign up and the radio is yours.'); openAuth('signin'); return; }
-  setShuffle(true); playRandom();
-};
-$('#p-shuffle').onclick = () => { const on = !SHUFFLE; setShuffle(on); if (on && !NOW) playRandom(); };
+audio.addEventListener('ended', () => playRandom());
 function syncPlayIcons() {
   const playing = !audio.paused && !audio.ended && !!NOW;
   $('#p-play').textContent = playing ? '❚❚' : '▶';
   $('#s-play').textContent = playing ? '❚❚' : '▶';
   $$('[data-play]').forEach(b => {
-    const on = NOW && b.dataset.play === NOW.id;
+    const on = NOW && b.dataset.play === String(NOW.id);
     b.textContent = on && playing ? '❚❚' : '▶';
     b.classList.toggle('playing', !!(on && playing));
     const row = b.closest('.track, .chart-row, .version-row');
     if (row) row.classList.toggle('now-playing', !!on);
   });
 }
-$('#p-play').onclick = () => { if (NOW) audio.paused ? audio.play() : audio.pause(); };
-$('#s-play').onclick = () => { if (NOW) audio.paused ? audio.play() : audio.pause(); };
+$('#p-play').onclick = () => {
+  if (!NOW) { playRandom(); return; }
+  if (audio.paused) audio.play().catch(() => {});
+  else audio.pause();
+};
+$('#s-play').onclick = () => {
+  if (!NOW) { playRandom(); return; }
+  if (audio.paused) audio.play().catch(() => {});
+  else audio.pause();
+};
 $('#p-seek').addEventListener('input', e => {
   if (isFinite(audio.duration) && audio.duration > 0) {
     audio.currentTime = (e.target.value / 1000) * audio.duration;
@@ -464,6 +487,13 @@ $('#p-seek').addEventListener('input', e => {
 });
 $('#p-min').onclick = () => $('#player').classList.add('minimized');
 $('#p-max').onclick = () => $('#player').classList.remove('minimized');
+document.addEventListener('click', e => {
+  const link = e.target.closest('[data-playing-link]');
+  if (link) {
+    e.preventDefault();
+    jumpToPlayingTrack(link.dataset.playingLink);
+  }
+});
 
 /* ---------------- events: nav, search, tiles ---------------- */
 document.addEventListener('click', e => {
