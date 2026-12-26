@@ -114,6 +114,7 @@ button.nav-toggle.collapsed .chev{transform:rotate(-90deg)}
 }
 #topbar h1{font-size:16px;font-weight:800;letter-spacing:.04em;flex:1;line-height:1.15}
 #menu-btn{display:none;font-size:20px;padding:4px 8px}
+.top-account{white-space:nowrap;flex:none;padding:7px 10px;font-size:12px}
 #theme-toggle{font-size:15px;padding:4px 9px;border:1px solid var(--line);border-radius:4px;background:var(--chip)}
 /* Search + genre/throwback bar: pinned as one block, always on screen */
 #sticky-top{position:sticky;top:0;z-index:30;background:var(--bg)}
