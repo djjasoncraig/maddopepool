@@ -331,3 +331,13 @@ button.nav-toggle.collapsed .chev{transform:rotate(-90deg)}
 #player .player-main{min-height:64px;padding:7px 10px;gap:10px}
 #player .player-slim{min-height:40px;padding:4px 10px}
 @media(max-width:820px){#player{top:8px;right:8px;width:calc(100vw - 16px);left:8px}#player .player-main{gap:7px;padding:7px 8px}}
+
+
+/* Keep sign-in persistently visible above the top-mounted player */
+#top-account{position:fixed;top:10px;right:54px;z-index:101;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+#theme-toggle{position:relative;z-index:102}
+#player{top:62px}
+@media(max-width:820px){
+  #top-account{top:8px;right:48px;padding:7px 9px}
+  #player{top:58px;right:8px;left:8px;width:calc(100vw - 16px)}
+}
