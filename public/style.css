@@ -341,3 +341,14 @@ button.nav-toggle.collapsed .chev{transform:rotate(-90deg)}
   #top-account{top:8px;right:48px;padding:7px 9px}
   #player{top:58px;right:8px;left:8px;width:calc(100vw - 16px)}
 }
+
+/* Serato-style waveform deck (Dec 26, 2026) */
+.p-deck{display:flex;gap:12px;align-items:center;padding:2px 10px 10px}
+#player.minimized .p-deck{display:none}
+.p-deck-left{flex:0 0 auto;text-align:center;min-width:64px}
+.p-bpm{font-size:30px;font-weight:800;line-height:1;color:#fff}
+.p-bpm-label{font-size:9px;font-weight:700;letter-spacing:.18em;color:var(--gold);margin-top:1px}
+.p-times{display:flex;flex-direction:column;margin-top:5px;font-size:12px;font-weight:600;color:#ddd;font-variant-numeric:tabular-nums;line-height:1.35}
+.p-times span:last-child{color:#888}
+.p-wave{flex:1;min-width:0;height:64px;background:#000;border:1px solid #333;border-radius:3px;cursor:pointer;touch-action:none}
+@media(max-width:820px){.p-bpm{font-size:24px}.p-wave{height:54px}}

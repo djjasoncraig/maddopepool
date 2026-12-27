@@ -475,6 +475,9 @@ function playTrack(id) {
   $('#player').classList.remove('minimized');
   audio.play().catch(() => toast('Could not stream that track. Please try again.'));
   syncPlayIcons();
+  const bpmEl = $('#p-bpm');
+  if (bpmEl) bpmEl.textContent = t.bpm ? String(Math.round(Number(t.bpm))) : '—';
+  loadWaveform(t);
 }
 function jumpToPlayingTrack(id) {
   const track = TRACKS.find(x => String(x.id) === String(id));
@@ -499,6 +502,7 @@ function jumpToPlayingTrack(id) {
 }
 audio.addEventListener('loadedmetadata', () => {
   $('#p-dur').textContent = fmtTime(audio.duration);
+  const tot = $('#p-total'); if (tot) tot.textContent = fmtTenths(audio.duration);
   if (isPreview() && isFinite(audio.duration) && audio.duration > 45) {
     previewStart = Math.floor(audio.duration / 2);
     audio.currentTime = previewStart;
@@ -508,6 +512,7 @@ audio.addEventListener('timeupdate', () => {
   if (isFinite(audio.duration) && audio.duration > 0) {
     $('#p-seek').value = Math.round((audio.currentTime / audio.duration) * 1000);
     $('#p-cur').textContent = fmtTime(audio.currentTime);
+    const el = $('#p-elapsed'); if (el) el.textContent = fmtTenths(audio.currentTime);
   }
   if (isPreview() && previewStart !== null && audio.currentTime >= previewStart + 30) {
     previewStart = null;
@@ -855,3 +860,167 @@ async function loadCatalog() {
   syncPlayIcons();
 }
 loadCatalog().catch(() => toast('Could not load the catalog.'));
+
+/* ---------------- Serato-style waveform deck (Jason, Dec 26) ----------------
+ * Full-color scrolling waveform like Serato's deck display: peaks colored by
+ * frequency content (bass = red/orange, mids = green, highs = blue/white),
+ * fixed center playhead, click/drag to seek. Peaks are computed once per
+ * track from the streamed file and cached; playback is never blocked on it. */
+function fmtTenths(s) {
+  if (!isFinite(s) || s < 0) s = 0;
+  const m = Math.floor(s / 60);
+  const sec = s - m * 60;
+  return `${m}:${sec < 10 ? '0' : ''}${sec.toFixed(1)}`;
+}
+const WAVE_PX_PER_SEC = 20;               // scrolling speed of the waveform
+const waveCache = new Map();              // track id -> {canvas, duration}
+let waveLoadingFor = null;
+let waveAnim = null;
+
+async function loadWaveform(t) {
+  const cv = $('#p-wave');
+  if (!cv || !t) return;
+  const key = String(t.id);
+  if (waveCache.has(key)) { drawWave(); return; }
+  if (waveLoadingFor === key) return;
+  waveLoadingFor = key;
+  drawWaveLoading();
+  try {
+    const res = await fetch(streamUrl(t));
+    if (!res.ok) throw new Error('stream fetch failed');
+    const buf = await res.arrayBuffer();
+    const AC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const decoded = await new AC(2, 1, 44100).decodeAudioData(buf);
+    const peaks = computeBandPeaks(decoded);
+    const off = renderWaveform(peaks, decoded.duration);
+    waveCache.set(key, { canvas: off, duration: decoded.duration });
+    if (waveCache.size > 6) waveCache.delete(waveCache.keys().next().value);
+  } catch (e) {
+    waveCache.set(key, { canvas: null, duration: 0 }); // don't retry a bad file every play
+  } finally {
+    if (waveLoadingFor === key) waveLoadingFor = null;
+    drawWave();
+  }
+}
+
+/* Split the track into low / mid / high bands with one-pole filters and take
+ * per-column peaks — the same idea Serato uses to color its waveforms. */
+function computeBandPeaks(decoded) {
+  const sr = decoded.sampleRate;
+  const len = decoded.length;
+  const ch0 = decoded.getChannelData(0);
+  const ch1 = decoded.numberOfChannels > 1 ? decoded.getChannelData(1) : ch0;
+  const cols = Math.max(1, Math.floor(decoded.duration * WAVE_PX_PER_SEC));
+  const per = Math.floor(len / cols);
+  const low = new Float32Array(cols), mid = new Float32Array(cols), high = new Float32Array(cols);
+  const aLow = 1 - Math.exp(-2 * Math.PI * 200 / sr);
+  const aMid = 1 - Math.exp(-2 * Math.PI * 2500 / sr);
+  let lpLow = 0, lpMid = 0;
+  for (let c = 0; c < cols; c++) {
+    let pl = 0, pm = 0, ph = 0;
+    const start = c * per, end = Math.min(len, start + per);
+    for (let i = start; i < end; i++) {
+      const x = (ch0[i] + ch1[i]) * 0.5;
+      lpLow += aLow * (x - lpLow);
+      lpMid += aMid * (x - lpMid);
+      const l = Math.abs(lpLow), m = Math.abs(lpMid - lpLow), h = Math.abs(x - lpMid);
+      if (l > pl) pl = l;
+      if (m > pm) pm = m;
+      if (h > ph) ph = h;
+    }
+    low[c] = pl; mid[c] = pm; high[c] = ph;
+  }
+  return { low, mid, high, cols };
+}
+
+function renderWaveform(peaks, duration) {
+  const H = 64;
+  const off = document.createElement('canvas');
+  off.width = Math.max(1, peaks.cols);
+  off.height = H;
+  const g = off.getContext('2d');
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, off.width, H);
+  const midY = H / 2;
+  for (let x = 0; x < peaks.cols; x++) {
+    const l = peaks.low[x], m = peaks.mid[x], h = peaks.high[x];
+    const amp = Math.min(1, Math.sqrt(l * l + m * m + h * h) * 1.6);
+    if (amp <= 0.003) continue;
+    const total = l + m + h || 1;
+    const r = Math.round(255 * Math.min(1, (l / total) * 1.7));
+    const gg = Math.round(255 * Math.min(1, (m / total) * 1.5));
+    const b = Math.round(255 * Math.min(1, (h / total) * 1.9));
+    g.fillStyle = `rgb(${r},${gg},${b})`;
+    const half = Math.max(1, amp * (midY - 1));
+    g.fillRect(x, midY - half, 1, half * 2);
+  }
+  return off;
+}
+
+function drawWaveLoading() {
+  const cv = $('#p-wave');
+  if (!cv) return;
+  const w = cv.clientWidth || 300, h = 64;
+  if (cv.width !== w) { cv.width = w; cv.height = h; }
+  const g = cv.getContext('2d');
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, cv.width, cv.height);
+  g.fillStyle = 'rgba(247,181,0,.8)';
+  g.font = '12px sans-serif';
+  g.textAlign = 'center';
+  g.fillText('BUILDING WAVEFORM…', cv.width / 2, cv.height / 2 + 4);
+}
+
+function drawWave() {
+  const cv = $('#p-wave');
+  if (!cv || !NOW) return;
+  const entry = waveCache.get(String(NOW.id));
+  const w = cv.clientWidth || 300, h = 64;
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  const g = cv.getContext('2d');
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, w, h);
+  if (!entry) { if (waveLoadingFor === String(NOW.id)) drawWaveLoading(); return; }
+  if (!entry.canvas) return;
+  const centerX = Math.floor(w / 2);
+  const srcX = audio.currentTime * WAVE_PX_PER_SEC - centerX;
+  const sX = Math.max(0, srcX), dX = Math.max(0, -srcX);
+  const sW = Math.min(entry.canvas.width - sX, w - dX);
+  if (sW > 0) {
+    g.imageSmoothingEnabled = false;
+    g.drawImage(entry.canvas, sX, 0, sW, 64, dX, 0, sW, h);
+  }
+  // dim the part already played (left of the playhead), Serato-style
+  g.fillStyle = 'rgba(0,0,0,.38)';
+  g.fillRect(0, 0, centerX, h);
+  // fixed center playhead
+  g.fillStyle = '#f7b500';
+  g.fillRect(centerX, 0, 1.5, h);
+}
+
+function waveLoop() {
+  drawWave();
+  if (!audio.paused && !audio.ended) waveAnim = requestAnimationFrame(waveLoop);
+  else waveAnim = null;
+}
+audio.addEventListener('play', () => { if (!waveAnim) waveAnim = requestAnimationFrame(waveLoop); });
+audio.addEventListener('pause', drawWave);
+audio.addEventListener('seeked', drawWave);
+audio.addEventListener('ended', drawWave);
+window.addEventListener('resize', drawWave);
+
+(function initWaveSeek() {
+  const cv = $('#p-wave');
+  if (!cv) return;
+  let dragging = false;
+  const seekFromEvent = e => {
+    if (!isFinite(audio.duration) || !audio.duration) return;
+    const rect = cv.getBoundingClientRect();
+    const offsetSec = (e.clientX - rect.left - rect.width / 2) / WAVE_PX_PER_SEC;
+    audio.currentTime = Math.max(0, Math.min(audio.duration - 0.05, audio.currentTime + offsetSec));
+  };
+  cv.addEventListener('pointerdown', e => { dragging = true; cv.setPointerCapture(e.pointerId); seekFromEvent(e); });
+  cv.addEventListener('pointermove', e => { if (dragging) seekFromEvent(e); });
+  cv.addEventListener('pointerup', () => { dragging = false; });
+  cv.addEventListener('pointercancel', () => { dragging = false; });
+})();
