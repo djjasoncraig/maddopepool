@@ -842,9 +842,39 @@ $('#theme-toggle').onclick = () => {
   localStorage.setItem('mdrp-theme', document.body.dataset.theme);
   syncThemeIcon();
 };
-function closeSidebarMobile() { $('#sidebar').classList.remove('open'); $('#scrim').classList.remove('on'); }
-$('#menu-btn').onclick = () => { $('#sidebar').classList.add('open'); $('#scrim').classList.add('on'); };
+function closeSidebarMobile() { $('#sidebar').classList.remove('open'); $('#scrim').classList.remove('on'); document.body.classList.remove('side-open'); syncSideToggle(); }
+$('#menu-btn').onclick = () => toggleSidebar();
 $('#scrim').onclick = closeSidebarMobile;
+
+/* Left menu: expands left-to-right (never a dropdown). The toggle tab stays
+ * visible at the center of the left edge in both states and rides the
+ * menu's edge — Jason, Dec 26, 2026. */
+function sideIsOpen() {
+  return window.innerWidth <= 820
+    ? $('#sidebar').classList.contains('open')
+    : !document.body.classList.contains('menu-closed');
+}
+function syncSideToggle() {
+  const b = $('#side-toggle');
+  if (b) b.textContent = sideIsOpen() ? '❮' : '❯';
+}
+function toggleSidebar() {
+  if (window.innerWidth <= 820) {
+    const open = $('#sidebar').classList.toggle('open');
+    $('#scrim').classList.toggle('on', open);
+    document.body.classList.toggle('side-open', open);
+  } else {
+    document.body.classList.toggle('menu-closed');
+  }
+  syncSideToggle();
+}
+$('#side-toggle').onclick = toggleSidebar;
+window.addEventListener('resize', () => {
+  if (window.innerWidth <= 820) document.body.classList.remove('menu-closed');
+  else closeSidebarMobile();
+  syncSideToggle();
+});
+syncSideToggle();
 
 /* ---------------- boot ---------------- */
 async function loadCatalog() {
