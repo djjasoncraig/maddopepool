@@ -1067,3 +1067,46 @@ window.addEventListener('resize', drawWave);
   cv.addEventListener('pointerup', () => { dragging = false; });
   cv.addEventListener('pointercancel', () => { dragging = false; });
 })();
+
+/* ---------------- CarPlay / lock-screen Now Playing ----------------
+ * A website can't be a true CarPlay app (Apple limits those to approved
+ * native apps), but the system Now Playing works for web audio: publish
+ * the song to the Media Session so the car screen shows title/artist and
+ * the steering-wheel / dash controls drive the player. */
+if ('mediaSession' in navigator) {
+  const publishNowPlaying = () => {
+    if (!NOW) return;
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: NOW.title || NOW.name || 'Mad Dope',
+        artist: NOW.artist || '',
+        album: 'MAD DOPE RECORD POOL'
+      });
+    } catch (e) {}
+  };
+  audio.addEventListener('play', () => {
+    publishNowPlaying();
+    try { navigator.mediaSession.playbackState = 'playing'; } catch (e) {}
+  });
+  audio.addEventListener('pause', () => {
+    try { navigator.mediaSession.playbackState = 'paused'; } catch (e) {}
+  });
+  audio.addEventListener('loadedmetadata', publishNowPlaying);
+  audio.addEventListener('timeupdate', () => {
+    try {
+      if (isFinite(audio.duration) && audio.duration > 0 && navigator.mediaSession.setPositionState) {
+        navigator.mediaSession.setPositionState({
+          duration: audio.duration, playbackRate: audio.playbackRate || 1,
+          position: Math.min(audio.currentTime, audio.duration)
+        });
+      }
+    } catch (e) {}
+  });
+  try {
+    navigator.mediaSession.setActionHandler('play', () => audio.play().catch(() => {}));
+    navigator.mediaSession.setActionHandler('pause', () => audio.pause());
+    navigator.mediaSession.setActionHandler('nexttrack', () => playRandom());
+    navigator.mediaSession.setActionHandler('previoustrack', () => { audio.currentTime = 0; });
+    navigator.mediaSession.setActionHandler('seekto', d => { if (d && d.seekTime != null) audio.currentTime = d.seekTime; });
+  } catch (e) {}
+}
