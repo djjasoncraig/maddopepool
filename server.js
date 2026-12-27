@@ -283,7 +283,7 @@ app.post('/api/signin', (req, res) => {
   if (!identifier || !password) return res.status(400).json({ error: 'Enter your email or DJ name and your password.' });
   const user = auth.findByIdentifier(identifier); // identifier match ignores case; password does not
   if (!user) {
-    return res.status(401).json({ error: 'No account with that email or DJ name — check the spelling, or sign up.' });
+    return res.status(401).json({ error: 'No account with that email or DJ name — check the spelling, or sign up.', code: 'NO_ACCOUNT' });
   }
   if (!user.pass) {
     // Restored account (store wiped by a redeploy): the password they type
