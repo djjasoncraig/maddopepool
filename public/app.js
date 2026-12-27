@@ -8,7 +8,7 @@ let META = {};
 let USER = null;
 let VIEW = { type: 'all', value: '' };
 let QUERY = '';
-let PAGE_SIZE = 50;
+let PAGE_SIZE = 25;
 let PAGE = 1;
 
 const audio = $('#audio');
@@ -376,7 +376,7 @@ function renderMain() {
         ${[25,50,100,200].map(n => `<button class="page-size-btn ${PAGE_SIZE === n ? 'active' : ''}" data-page-size="${n}" aria-pressed="${PAGE_SIZE === n}">${n}</button>`).join('<span class="page-divider">|</span>')}
       </div>
       <div class="page-nav">
-        <span class="page-count">Showing ${start + 1}–${Math.min(start + PAGE_SIZE, groups.length)} of ${groups.length}</span>
+        <span class="page-count">Showing ${start + 1}–${Math.min(start + PAGE_SIZE, groups.length)}</span>
         <button class="small-btn" data-page-step="-1" ${PAGE <= 1 ? 'disabled' : ''}>← Previous</button>
         <span class="page-number">Page ${PAGE} of ${pageCount}</span>
         <button class="small-btn" data-page-step="1" ${PAGE >= pageCount ? 'disabled' : ''}>Next →</button>
