@@ -1000,6 +1000,7 @@ function drawWave() {
 
 function waveLoop() {
   drawWave();
+  drawPlatter();
   if (!audio.paused && !audio.ended) waveAnim = requestAnimationFrame(waveLoop);
   else waveAnim = null;
 }
@@ -1007,6 +1008,16 @@ audio.addEventListener('play', () => { if (!waveAnim) waveAnim = requestAnimatio
 audio.addEventListener('pause', drawWave);
 audio.addEventListener('seeked', drawWave);
 audio.addEventListener('ended', drawWave);
+
+/* Rotating platter display, Serato-style: one revolution per 1.8s of
+ * playback (33 RPM), marker at the top, BPM in the center label. The angle
+ * follows the song position, so seeking spins it to the right spot. */
+function drawPlatter() {
+  const s = $('#p-platter-spin');
+  if (s) s.style.transform = `rotate(${((audio.currentTime % 1.8) / 1.8) * 360}deg)`;
+}
+audio.addEventListener('seeked', drawPlatter);
+audio.addEventListener('pause', drawPlatter);
 window.addEventListener('resize', drawWave);
 
 (function initWaveSeek() {

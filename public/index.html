@@ -44,9 +44,10 @@
 
   <!-- ===== Main ===== -->
   <main id="main">
+    <div class="site-banner"><img src="/banner.jpg" alt="MAD DOPE RECORD POOL"></div>
     <header id="topbar">
       <button id="menu-btn" aria-label="Menu">☰</button>
-      <h1>WELCOME TO THE <span class="gold">MAD DOPE RECORD POOL</span></h1>
+      <span class="topbar-spacer"></span>
       <button id="top-account" class="gold-btn top-account">Sign In / Sign Up</button>
       <button id="theme-toggle" aria-label="Day / night mode">☀</button>
     </header>
@@ -101,8 +102,10 @@
   </div>
   <div class="p-deck">
     <div class="p-deck-left">
-      <div id="p-bpm" class="p-bpm">—</div>
-      <div class="p-bpm-label">BPM</div>
+      <div class="p-platter" id="p-platter">
+        <div class="p-platter-spin" id="p-platter-spin"><span class="p-platter-marker"></span></div>
+        <div class="p-platter-center"><span id="p-bpm">—</span><small>BPM</small></div>
+      </div>
       <div class="p-times"><span id="p-elapsed">0:00.0</span><span id="p-total">0:00.0</span></div>
     </div>
     <canvas id="p-wave" class="p-wave" title="Waveform — click to jump"></canvas>
