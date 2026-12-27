@@ -696,7 +696,27 @@ async function submitAuth(form, url) {
     body: JSON.stringify(body)
   });
   const j = await r.json();
-  if (!r.ok) { err.textContent = j.error || 'Something went wrong.'; return; }
+  if (!r.ok) {
+    // Account store wiped by a site update (free hosting): recreate the
+    // account with the same email + password instead of dead-ending.
+    if (url === '/api/signin' && j.code === 'NO_ACCOUNT'
+        && (body.identifier || '').includes('@') && (body.password || '').length >= 8) {
+      const r2 = await fetch('/api/signup', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: body.identifier, password: body.password, username: '' })
+      });
+      const j2 = await r2.json();
+      if (r2.ok) {
+        USER = j2.user;
+        closeAuth();
+        toast('Your account had been cleared by a site update — recreated it with the same email and password. You are signed in.');
+        renderSidebar(); renderMain();
+        if (pendingUpload) { pendingUpload = false; setView('profile'); }
+        return;
+      }
+    }
+    err.textContent = j.error || 'Something went wrong.'; return;
+  }
   USER = j.user;
   closeAuth();
   toast(`Welcome, ${USER.username || USER.email}. Full playback + downloads are on.`);
