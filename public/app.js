@@ -476,7 +476,7 @@ function playTrack(id) {
   audio.play().catch(() => toast('Could not stream that track. Please try again.'));
   syncPlayIcons();
   const bpmEl = $('#p-bpm');
-  if (bpmEl) bpmEl.textContent = t.bpm ? String(Math.round(Number(t.bpm))) : '—';
+  if (bpmEl) bpmEl.textContent = t.bpm ? Number(t.bpm).toFixed(1) : '—';
   loadWaveform(t);
 }
 function jumpToPlayingTrack(id) {
@@ -503,6 +503,7 @@ function jumpToPlayingTrack(id) {
 audio.addEventListener('loadedmetadata', () => {
   $('#p-dur').textContent = fmtTime(audio.duration);
   const tot = $('#p-total'); if (tot) tot.textContent = fmtTenths(audio.duration);
+  const rem0 = $('#p-remaining'); if (rem0) rem0.textContent = fmtTenths(audio.duration);
   if (isPreview() && isFinite(audio.duration) && audio.duration > 45) {
     previewStart = Math.floor(audio.duration / 2);
     audio.currentTime = previewStart;
@@ -513,6 +514,7 @@ audio.addEventListener('timeupdate', () => {
     $('#p-seek').value = Math.round((audio.currentTime / audio.duration) * 1000);
     $('#p-cur').textContent = fmtTime(audio.currentTime);
     const el = $('#p-elapsed'); if (el) el.textContent = fmtTenths(audio.currentTime);
+    const rem = $('#p-remaining'); if (rem) rem.textContent = fmtTenths(Math.max(0, audio.duration - audio.currentTime));
   }
   if (isPreview() && previewStart !== null && audio.currentTime >= previewStart + 30) {
     previewStart = null;
@@ -1013,7 +1015,7 @@ audio.addEventListener('ended', drawWave);
  * playback (33 RPM), marker at the top, BPM in the center label. The angle
  * follows the song position, so seeking spins it to the right spot. */
 function drawPlatter() {
-  const s = $('#p-platter-spin');
+  const s = $('#p-dial-rot');
   if (s) s.style.transform = `rotate(${((audio.currentTime % 1.8) / 1.8) * 360}deg)`;
 }
 audio.addEventListener('seeked', drawPlatter);

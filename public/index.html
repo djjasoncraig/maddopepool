@@ -102,11 +102,19 @@
   </div>
   <div class="p-deck">
     <div class="p-deck-left">
-      <div class="p-platter" id="p-platter">
-        <div class="p-platter-spin" id="p-platter-spin"><span class="p-platter-marker"></span></div>
-        <div class="p-platter-center"><span id="p-bpm">—</span><small>BPM</small></div>
+      <div class="p-dial" id="p-dial">
+        <div class="p-dial-rot" id="p-dial-rot">
+          <span class="p-dial-arc"></span>
+          <span class="p-dial-hand"></span>
+          <span class="p-dial-hub"></span>
+        </div>
+        <div class="p-dial-face">
+          <div class="p-dial-bpmlabel">BPM</div>
+          <div class="p-dial-bpm" id="p-bpm">—</div>
+          <div class="p-dial-mid"><span>+0.0%</span><span>±8</span></div>
+          <div class="p-dial-times"><span id="p-elapsed">0:00.0</span><span id="p-remaining">0:00.0</span></div>
+        </div>
       </div>
-      <div class="p-times"><span id="p-elapsed">0:00.0</span><span id="p-total">0:00.0</span></div>
     </div>
     <canvas id="p-wave" class="p-wave" title="Waveform — click to jump"></canvas>
   </div>
