@@ -88,6 +88,7 @@ function saveCatalog(tracks, meta) { store.save('tracks.json', { tracks, meta })
 
 /* ---------- API: catalog ---------- */
 app.get('/api/tracks', (req, res) => {
+  if (Date.now() - lastSyncAt > 10 * 60 * 1000) autoSync('stale-read');
   const { tracks, meta } = getCatalog();
   res.json({ tracks, meta, user: req.user ? auth.publicUser(req.user) : null });
 });
@@ -268,6 +269,29 @@ app.post('/api/sync', async (req, res) => {
     syncing = false;
   }
 });
+
+/* Automatic library sync — there is no Sync button by design. The
+ * catalog refreshes itself from Drive: once shortly after startup,
+ * every 15 minutes while the server is awake, and in the background
+ * whenever the catalog is served stale. New music in Drive simply
+ * shows up on the next refresh. */
+let lastSyncAt = 0;
+async function autoSync(reason) {
+  if (syncing) return;
+  if (Date.now() - lastSyncAt < 5 * 60 * 1000) return;
+  syncing = true;
+  try {
+    const meta = await runSync();
+    lastSyncAt = Date.now();
+    console.log('Auto-sync (' + reason + '):', JSON.stringify(meta));
+  } catch (e) {
+    console.error('Auto-sync (' + reason + ') failed:', e.message);
+  } finally {
+    syncing = false;
+  }
+}
+setTimeout(() => autoSync('startup'), 5000);
+setInterval(() => autoSync('interval'), 15 * 60 * 1000);
 
 app.get('/healthz', (req, res) => res.json({ ok: true }));
 
