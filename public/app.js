@@ -464,6 +464,8 @@ function renderSongPage(id) {
 
 /* ---------------- player ---------------- */
 let NOW = null;
+const playHistory = [];
+let navFromHistory = false;
 let previewStart = null;
 function shufflePool() {
   const visible = viewTracks();
@@ -478,6 +480,23 @@ function playRandom() {
     while (pick.id === NOW.id && attempts++ < 12) pick = pool[Math.floor(Math.random() * pool.length)];
   }
   playTrack(pick.id);
+}
+/* Back / skip: skip jumps to the next track (the player's random flow);
+ * back restarts the song if it's underway, otherwise returns to the
+ * track played before this one. */
+function playNext() { playRandom(); }
+function playPrev() {
+  if (audio.currentTime > 3) { audio.currentTime = 0; return; }
+  while (playHistory.length) {
+    const prevId = playHistory.pop();
+    if (NOW && String(prevId) === String(NOW.id)) continue;
+    if (!TRACKS.some(x => String(x.id) === String(prevId))) continue;
+    navFromHistory = true;
+    playTrack(prevId);
+    navFromHistory = false;
+    return;
+  }
+  audio.currentTime = 0;
 }
 function isPreview() { return !USER; }
 function updatePlayerLinks(t) {
@@ -495,6 +514,10 @@ function playTrack(id) {
   if (!t) return;
   if (NOW && String(NOW.id) === String(id) && !audio.paused) { audio.pause(); return; }
   if (NOW && String(NOW.id) === String(id) && audio.src) { audio.play().catch(() => {}); return; }
+  if (NOW && String(NOW.id) !== String(id) && !navFromHistory) {
+    playHistory.push(NOW.id);
+    if (playHistory.length > 100) playHistory.shift();
+  }
   NOW = t;
   previewStart = null;
   audio.src = streamUrl(t);
@@ -585,6 +608,10 @@ $('#s-play').onclick = () => {
   if (audio.paused) audio.play().catch(() => {});
   else audio.pause();
 };
+$('#p-prev').onclick = playPrev;
+$('#p-next').onclick = playNext;
+$('#s-prev').onclick = playPrev;
+$('#s-next').onclick = playNext;
 $('#p-seek').addEventListener('input', e => {
   if (isFinite(audio.duration) && audio.duration > 0) {
     audio.currentTime = (e.target.value / 1000) * audio.duration;
@@ -1150,7 +1177,7 @@ if ('mediaSession' in navigator) {
     navigator.mediaSession.setActionHandler('play', () => audio.play().catch(() => {}));
     navigator.mediaSession.setActionHandler('pause', () => audio.pause());
     navigator.mediaSession.setActionHandler('nexttrack', () => playRandom());
-    navigator.mediaSession.setActionHandler('previoustrack', () => { audio.currentTime = 0; });
+    navigator.mediaSession.setActionHandler('previoustrack', () => playPrev());
     navigator.mediaSession.setActionHandler('seekto', d => { if (d && d.seekTime != null) audio.currentTime = d.seekTime; });
   } catch (e) {}
 }

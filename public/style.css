@@ -449,3 +449,10 @@ body.menu-closed #side-toggle{left:0}
   font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;
   padding:7px 10px;border-bottom:1px solid var(--line);
 }
+
+/* Player back / skip buttons (Dec 27, 2026) */
+.p-nav{flex:0 0 34px;width:34px;height:34px;border-radius:50%;background:var(--row);color:var(--gold-soft);border:1px solid var(--line);font-size:11px;letter-spacing:-1px;cursor:pointer;padding:0}
+.p-nav:hover{border-color:var(--gold-soft)}
+.s-nav{flex:0 0 28px;width:28px;height:28px;border-radius:50%;background:var(--row);color:var(--gold-soft);border:1px solid var(--line);font-size:9px;letter-spacing:-1px;cursor:pointer;padding:0}
+.s-nav:hover{border-color:var(--gold-soft)}
+@media(max-width:820px){.p-nav{flex-basis:30px;width:30px;height:30px}}
