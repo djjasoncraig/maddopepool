@@ -43,7 +43,7 @@ const { execFile } = require('child_process');
 const store = require('./lib/store');
 const storage = require('./lib/storage');
 const auth = require('./lib/auth');
-const { buildCatalog, screenReason, stripTrackNumber, canonicalEditorCredit, buildMatchContext, matchByNorm, prefixArtist, parseFilename, directDownloadUrl, normalizeBpm, regionFor, areaFor, durToSec } = require('./lib/catalog-core');
+const { buildCatalog, screenReason, stripTrackNumber, caps, canonicalEditorCredit, buildMatchContext, matchByNorm, prefixArtist, parseFilename, directDownloadUrl, normalizeBpm, regionFor, areaFor, durToSec } = require('./lib/catalog-core');
 const { loadSources } = require('./lib/sources');
 const { scanDriveFolder } = require('./lib/drive-scan');
 
@@ -285,6 +285,16 @@ async function runSync() {
           }
         }
       }
+      // ALL CAPS display fields (Jason, Dec 28) — applied last so
+      // recovered artists land capped too, and every sync keeps the
+      // whole catalog uniform.
+      out = { ...out,
+        artist: caps(out.artist || ''),
+        title: caps(out.title || ''),
+        genre: caps(out.genre || ''),
+        subgenre: caps(out.subgenre || ''),
+        editor: caps(out.editor || ''),
+        key: caps(out.key || '') };
       return out;
     });
   const meta = {
@@ -427,12 +437,12 @@ app.post('/api/upload', requireAuth, upload.single('file'), async (req, res) => 
     id: 'up-' + crypto.randomUUID(),
     name: req.file.originalname,
     file: '',
-    artist: (req.body.artist || meta.artist || parsed.artist || '').trim(),
-    title: (req.body.title || meta.title || parsed.title || '').trim(),
-    genre: (req.body.genre || meta.genre || '').trim(),
-    subgenre: (req.body.subgenre || '').trim(),
+    artist: caps((req.body.artist || meta.artist || parsed.artist || '').trim()),
+    title: caps((req.body.title || meta.title || parsed.title || '').trim()),
+    genre: caps((req.body.genre || meta.genre || '').trim()),
+    subgenre: caps((req.body.subgenre || '').trim()),
     bpm: normalizeBpm((req.body.bpm || '').trim()),
-    key: (req.body.key || '').trim(),
+    key: caps((req.body.key || '').trim()),
     year: (req.body.year || '').trim(),
     duration_sec: meta.duration || 0,
     clean_dirty: '',
