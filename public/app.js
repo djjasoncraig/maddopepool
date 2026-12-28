@@ -647,16 +647,7 @@ try {
     if (body && btn && !open) { body.classList.add('hidden'); btn.classList.add('collapsed'); }
   }
 } catch (err) {}
-$('#sync-btn').onclick = async () => {
-  toast('Syncing the library from Drive…', 60000);
-  try {
-    const r = await fetch('/api/sync', { method: 'POST' });
-    const j = await r.json();
-    if (!r.ok) throw new Error(j.error || 'Sync failed');
-    toast('Sync done — the library is up to date.');
-    await loadCatalog();
-  } catch (err) { toast(err.message); }
-};
+/* The library syncs itself from Drive automatically — no Sync button. */
 /* Add Music uploads happen on the site itself (files are sent to Drive
  * behind the scenes) — never a link out to Drive. */
 let pendingUpload = false;
