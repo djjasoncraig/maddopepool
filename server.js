@@ -232,16 +232,28 @@ app.get('/api/drive/callback', requireAuth, async (req, res) => {
 let syncing = false;
 async function runSync() {
   const files = await scanDriveFolder();
-  const { tracks: driveTracks, excluded } = buildCatalog(files, loadSources());
   const { tracks: current } = getCatalog();
   const uploads = current.filter(t => t.source === 'upload');
+  /* Merge, never blind-replace: tracks already in the catalog keep the
+   * rich metadata they were seeded with (the server's own source files
+   * are empty, so a from-scratch rebuild would strip durations, keys and
+   * tagged genres). Only genuinely new Drive files are cataloged fresh;
+   * files deleted from Drive drop out. */
+  const existing = new Map(
+    current.filter(t => t.source !== 'upload').map(t => [t.drive_id || t.id, t])
+  );
+  const scannedIds = new Set(files.map(f => f.id));
+  const newFiles = files.filter(f => !existing.has(f.id));
+  const { tracks: fresh, excluded } = buildCatalog(newFiles, loadSources());
+  const kept = [...existing.values()].filter(t => scannedIds.has(t.drive_id || t.id));
   const meta = {
     lastUpdated: new Date().toISOString(),
-    driveCount: driveTracks.length,
+    driveCount: kept.length + fresh.length,
     uploadCount: uploads.length,
-    screenedOut: excluded.length
+    screenedOut: excluded.length,
+    added: fresh.length
   };
-  saveCatalog([...driveTracks, ...uploads], meta);
+  saveCatalog([...kept, ...fresh, ...uploads], meta);
   return meta;
 }
 app.post('/api/sync', async (req, res) => {
