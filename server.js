@@ -43,7 +43,7 @@ const { execFile } = require('child_process');
 const store = require('./lib/store');
 const storage = require('./lib/storage');
 const auth = require('./lib/auth');
-const { buildCatalog, screenReason, stripTrackNumber, parseFilename, directDownloadUrl, normalizeBpm, regionFor, areaFor } = require('./lib/catalog-core');
+const { buildCatalog, screenReason, stripTrackNumber, canonicalEditorCredit, buildMatchContext, matchByNorm, prefixArtist, parseFilename, directDownloadUrl, normalizeBpm, regionFor, areaFor, durToSec } = require('./lib/catalog-core');
 const { loadSources } = require('./lib/sources');
 const { scanDriveFolder } = require('./lib/drive-scan');
 
@@ -245,14 +245,47 @@ async function runSync() {
   );
   const scannedIds = new Set(files.map(f => f.id));
   const newFiles = files.filter(f => !existing.has(f.id));
-  const { tracks: fresh, excluded } = buildCatalog(newFiles, loadSources());
+  const sources = loadSources();
+  const { tracks: fresh, excluded } = buildCatalog(newFiles, sources);
+  const matchCtx = buildMatchContext(sources);
   const kept = [...existing.values()]
     .filter(t => scannedIds.has(t.drive_id || t.id))
     .filter(t => !(t.duration_sec > 900))
     .map(t => {
       const artist = stripTrackNumber(t.artist || '');
       const title = stripTrackNumber(t.title || '');
-      return (artist !== t.artist || title !== t.title) ? { ...t, artist, title } : t;
+      let out = (artist !== t.artist || title !== t.title) ? { ...t, artist, title } : t;
+      // Editor aliases: Jason's own names (JC, LVL10, Overtime,
+      // AiyyoJason, SoulGrvbr) all credit to DJ Jason Craig.
+      if (out.editor) {
+        const canon = canonicalEditorCredit(out.editor);
+        if (canon && (canon.name !== out.editor || canon.ig !== (out.editor_ig || ''))) {
+          out = { ...out, editor: canon.name, editor_ig: canon.ig };
+        }
+      }
+      // Artist recovery for blank-artist entries, from Jason's own
+      // Serato index / known artists only — never a guess. (Inert on
+      // the hosted server, whose source files are empty; the recovered
+      // values ride in the baked catalog and are preserved here.)
+      if (!out.artist) {
+        const idx = matchByNorm(out.name, matchCtx);
+        if (idx && (idx.artist || '').trim()) {
+          out = { ...out,
+            artist: idx.artist.trim(),
+            title: out.title || (idx.title || '').trim(),
+            bpm: out.bpm || idx.bpm || '',
+            key: out.key || idx.key || '',
+            genre: out.genre || idx.genre || '',
+            duration_sec: out.duration_sec || durToSec(idx.dur) || 0 };
+        } else {
+          const p = prefixArtist(out.name, matchCtx);
+          if (p) {
+            const baseOnly = stripTrackNumber(String(out.name || '').replace(/\.(mp3|m4a|flac|wav|aif|aiff)$/i, ''));
+            out = { ...out, artist: p.artist, title: (!out.title || out.title === baseOnly) ? p.rest : out.title };
+          }
+        }
+      }
+      return out;
     });
   const meta = {
     lastUpdated: new Date().toISOString(),
