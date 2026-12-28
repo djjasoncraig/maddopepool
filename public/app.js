@@ -276,6 +276,39 @@ function dlBtn(t) {
   if (!USER) return '';
   return `<a class="dl-btn" href="${esc(downloadUrl(t))}" download title="Download">⬇</a>`;
 }
+/* DJcity-style grouping: songs sit under the date they were added,
+ * newest day first. A group's date is its newest version's add date,
+ * bucketed in El Paso time. */
+function addedDayKey(iso) {
+  if (!iso) return '';
+  try {
+    return new Date(iso).toLocaleDateString('en-US', { timeZone: 'America/Denver', year: 'numeric', month: '2-digit', day: '2-digit' });
+  } catch (e) { return ''; }
+}
+function addedDayLabel(iso) {
+  if (!iso) return 'Date unknown';
+  try {
+    return new Date(iso).toLocaleDateString('en-US', { timeZone: 'America/Denver', weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+  } catch (e) { return 'Date unknown'; }
+}
+function groupAddedIso(g) {
+  let best = '';
+  for (const v of g.versions) if ((v.created_time || '') > best) best = v.created_time || '';
+  return best || (g.primary && g.primary.created_time) || '';
+}
+function rowsWithDateHeads(groups) {
+  let html = '', lastKey = null;
+  for (const g of groups) {
+    const iso = groupAddedIso(g);
+    const key = addedDayKey(iso) || 'unknown';
+    if (key !== lastKey) {
+      html += `<div class="date-head">${esc(addedDayLabel(iso))}</div>`;
+      lastKey = key;
+    }
+    html += trackRow(g);
+  }
+  return html;
+}
 function trackRow(g) {
   const p = g.primary;
   const multi = g.versions.length > 1;
@@ -366,7 +399,7 @@ function renderMain() {
   const start = (PAGE - 1) * PAGE_SIZE;
   const visibleGroups = groups.slice(start, start + PAGE_SIZE);
   $('#track-list').innerHTML = visibleGroups.length
-    ? visibleGroups.map(trackRow).join('')
+    ? rowsWithDateHeads(visibleGroups)
     : '<div class="empty">No tracks match. Try another search.</div>';
   const pager = $('#catalog-pagination');
   if (pager) {

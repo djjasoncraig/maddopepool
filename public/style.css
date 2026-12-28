@@ -441,3 +441,11 @@ body.menu-closed #side-toggle{left:0}
   .c-act{max-width:94px}
   .versions-btn{font-size:10px;padding:3px 6px;line-height:1.25}
 }
+
+/* Date group headers (DJcity style, Dec 27, 2026): songs grouped under
+ * the day they were added, newest first. */
+.date-head{
+  background:var(--head);color:var(--gold-soft);
+  font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;
+  padding:7px 10px;border-bottom:1px solid var(--line);
+}
