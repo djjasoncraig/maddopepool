@@ -456,3 +456,7 @@ body.menu-closed #side-toggle{left:0}
 .s-nav{flex:0 0 28px;width:28px;height:28px;border-radius:50%;background:var(--row);color:var(--gold-soft);border:1px solid var(--line);font-size:9px;letter-spacing:-1px;cursor:pointer;padding:0}
 .s-nav:hover{border-color:var(--gold-soft)}
 @media(max-width:820px){.p-nav{flex-basis:30px;width:30px;height:30px}}
+
+/* Fillable page number (Dec 27, 2026): type a page, jump straight there. */
+.page-jump{width:54px;background:var(--row);color:var(--gold-soft);border:1px solid var(--line);border-radius:4px;padding:2px 4px;text-align:center;font:inherit}
+.page-jump:focus{outline:none;border-color:var(--gold-soft)}

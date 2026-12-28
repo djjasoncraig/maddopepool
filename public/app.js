@@ -202,7 +202,8 @@ function editorsIndex() {
     if (!map.has(t.editor)) map.set(t.editor, { name: t.editor, ig: t.editor_ig || '' });
     else if (t.editor_ig && !map.get(t.editor).ig) map.get(t.editor).ig = t.editor_ig;
   }
-  return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
+  // Jason, Dec 27, 2026: editors without an Instagram are not listed.
+  return [...map.values()].filter(e => e.ig).sort((a, b) => a.name.localeCompare(b.name));
 }
 function avatarHtml(name, cls) {
   const initials = name.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
@@ -224,6 +225,7 @@ function renderEditorsList() {
 }
 function renderEditorProfile(name) {
   const ed = editorsIndex().find(e => e.name === name) || { name, ig: '' };
+  if (!ed.ig) { renderEditorsList(); return; }
   const mine = TRACKS.filter(t => t.editor === name)
     .sort((a, b) => (b.created_time || '').localeCompare(a.created_time || '') ||
       (a.title || '').localeCompare(b.title || ''));
@@ -258,7 +260,11 @@ function metaLine(t) {
 function editorCreditHtml(t) {
   if (!t.editor) return '';
   const kind = t.editor_kind || '';
-  return `<a class="editor-link" data-editor-link="${esc(t.editor)}">${esc(t.editor)}</a>${kind ? ' ' + esc(kind) : ''}`;
+  // No Instagram, no editor page — the credit prints as plain text.
+  const nameHtml = t.editor_ig
+    ? `<a class="editor-link" data-editor-link="${esc(t.editor)}">${esc(t.editor)}</a>`
+    : esc(t.editor);
+  return `${nameHtml}${kind ? ' ' + esc(kind) : ''}`;
 }
 function versionLabel(t) {
   const cd = t.clean_dirty ? ` · ${esc(t.clean_dirty)}` : '';
@@ -411,9 +417,21 @@ function renderMain() {
       <div class="page-nav">
         <span class="page-count">Showing ${start + 1}–${Math.min(start + PAGE_SIZE, groups.length)}</span>
         <button class="small-btn" data-page-step="-1" ${PAGE <= 1 ? 'disabled' : ''}>← Previous</button>
-        <span class="page-number">Page ${PAGE} of ${pageCount}</span>
+        <span class="page-number">Page <input id="page-jump" class="page-jump" type="number" min="1" max="${pageCount}" value="${PAGE}" aria-label="Go to page"> of ${pageCount}</span>
         <button class="small-btn" data-page-step="1" ${PAGE >= pageCount ? 'disabled' : ''}>Next →</button>
       </div>` : '';
+    const pj = $('#page-jump');
+    if (pj) {
+      const jump = () => {
+        const n = parseInt(pj.value, 10);
+        if (!Number.isFinite(n)) { pj.value = PAGE; return; }
+        PAGE = Math.min(pageCount, Math.max(1, n));
+        renderMain();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      };
+      pj.addEventListener('change', jump);
+      pj.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); jump(); } });
+    }
   }
 }
 
