@@ -43,7 +43,7 @@ const { execFile } = require('child_process');
 const store = require('./lib/store');
 const storage = require('./lib/storage');
 const auth = require('./lib/auth');
-const { buildCatalog, screenReason, parseFilename, directDownloadUrl, normalizeBpm, regionFor, areaFor } = require('./lib/catalog-core');
+const { buildCatalog, screenReason, stripTrackNumber, parseFilename, directDownloadUrl, normalizeBpm, regionFor, areaFor } = require('./lib/catalog-core');
 const { loadSources } = require('./lib/sources');
 const { scanDriveFolder } = require('./lib/drive-scan');
 
@@ -246,7 +246,14 @@ async function runSync() {
   const scannedIds = new Set(files.map(f => f.id));
   const newFiles = files.filter(f => !existing.has(f.id));
   const { tracks: fresh, excluded } = buildCatalog(newFiles, loadSources());
-  const kept = [...existing.values()].filter(t => scannedIds.has(t.drive_id || t.id));
+  const kept = [...existing.values()]
+    .filter(t => scannedIds.has(t.drive_id || t.id))
+    .filter(t => !(t.duration_sec > 900))
+    .map(t => {
+      const artist = stripTrackNumber(t.artist || '');
+      const title = stripTrackNumber(t.title || '');
+      return (artist !== t.artist || title !== t.title) ? { ...t, artist, title } : t;
+    });
   const meta = {
     lastUpdated: new Date().toISOString(),
     driveCount: kept.length + fresh.length,
